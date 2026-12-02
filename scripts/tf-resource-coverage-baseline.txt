@@ -206,6 +206,10 @@ InvoiceUsage
 GetPaymentMethod
 SetPaymentMethod
 DeletePaymentMethod
+# paying an invoice is the same person's act: it opens the payment provider's
+# checkout for someone signed in to complete, once, and leaves nothing a
+# configuration could converge on.
+PayInvoice
 # who an organization's invoices are made out to: a legal name, an address and
 # a VAT number, entered once by whoever is responsible for the bill and checked
 # against the EU's VAT register. Personal and legal data in state files, for a

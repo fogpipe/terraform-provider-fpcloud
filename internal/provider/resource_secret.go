@@ -34,7 +34,7 @@ func NewSecretResource() resource.Resource {
 // an env entry referencing it (fpcloud_app's secret_env), as the variable or a
 // file.
 type SecretResource struct {
-	client *client.Client
+	client *providerData
 }
 
 // SecretResourceModel describes the resource data model.
@@ -164,7 +164,7 @@ func (r *SecretResource) Configure(_ context.Context, req resource.ConfigureRequ
 	if req.ProviderData == nil {
 		return
 	}
-	c, ok := req.ProviderData.(*client.Client)
+	c, ok := req.ProviderData.(*providerData)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Resource Configure Type",
@@ -181,12 +181,16 @@ func (r *SecretResource) Create(ctx context.Context, req resource.CreateRequest,
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	inProject := r.client.createProjectID(ctx, plan.Project, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	var sec *client.Secret
 	var err error
 	if org := plan.Org.ValueString(); org != "" {
 		sec, err = r.client.CreateOrgSecret(ctx, org, plan.Name.ValueString(), plan.Value.ValueString())
 	} else {
-		sec, err = r.client.CreateProjectSecret(ctx, plan.Project.ValueString(), plan.Name.ValueString(), plan.Value.ValueString())
+		sec, err = r.client.CreateProjectSecret(ctx, inProject, plan.Name.ValueString(), plan.Value.ValueString())
 	}
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating secret", err.Error())

@@ -22,7 +22,7 @@ var (
 
 // BucketKeyResource defines the resource implementation.
 type BucketKeyResource struct {
-	client *client.Client
+	client *providerData
 }
 
 // BucketKeyResourceModel describes the resource data model.
@@ -114,11 +114,11 @@ func (r *BucketKeyResource) Configure(_ context.Context, req resource.ConfigureR
 	if req.ProviderData == nil {
 		return
 	}
-	c, ok := req.ProviderData.(*client.Client)
+	c, ok := req.ProviderData.(*providerData)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Resource Configure Type",
-			fmt.Sprintf("Expected *client.Client, got: %T.", req.ProviderData),
+			fmt.Sprintf("Expected *providerData, got: %T.", req.ProviderData),
 		)
 		return
 	}

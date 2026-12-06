@@ -28,7 +28,7 @@ func NewDatabaseBackupDestinationResource() resource.Resource {
 // DatabaseBackupDestinationResource manages a database's external (BYOB) backup
 // destination — the customer's own bucket a database backs up directly to.
 type DatabaseBackupDestinationResource struct {
-	client *client.Client
+	client *providerData
 }
 
 // DatabaseBackupDestinationResourceModel describes the resource data model.
@@ -174,7 +174,7 @@ func (r *DatabaseBackupDestinationResource) Configure(_ context.Context, req res
 	if req.ProviderData == nil {
 		return
 	}
-	c, ok := req.ProviderData.(*client.Client)
+	c, ok := req.ProviderData.(*providerData)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Resource Configure Type",

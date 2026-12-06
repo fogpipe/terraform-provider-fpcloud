@@ -29,7 +29,7 @@ func NewBillingBudgetResource() resource.Resource {
 
 // BillingBudgetResource manages an organization's spend target.
 type BillingBudgetResource struct {
-	client *client.Client
+	client *providerData
 }
 
 // BillingBudgetResourceModel describes the resource data model.
@@ -106,7 +106,7 @@ func (r *BillingBudgetResource) Configure(_ context.Context, req resource.Config
 	if req.ProviderData == nil {
 		return
 	}
-	c, ok := req.ProviderData.(*client.Client)
+	c, ok := req.ProviderData.(*providerData)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Resource Configure Type",

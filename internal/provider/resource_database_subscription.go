@@ -37,7 +37,7 @@ func NewDatabaseSubscriptionResource() resource.Resource {
 // database from an external PostgreSQL, so moving onto fpcloud costs a
 // connection switch rather than a full dump and restore.
 type DatabaseSubscriptionResource struct {
-	client *client.Client
+	client *providerData
 }
 
 // DatabaseSubscriptionResourceModel describes the resource data model.
@@ -239,7 +239,7 @@ func (r *DatabaseSubscriptionResource) Configure(_ context.Context, req resource
 	if req.ProviderData == nil {
 		return
 	}
-	c, ok := req.ProviderData.(*client.Client)
+	c, ok := req.ProviderData.(*providerData)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Resource Configure Type",

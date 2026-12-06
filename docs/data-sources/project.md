@@ -18,7 +18,7 @@ Use this data source to read a Fogpipe project by ID or name.
 ### Optional
 
 - `id` (String) The project ID. Provide either id or name.
-- `name` (String) The project name. Provide either id or name.
+- `name` (String) The project's name, looked up in the provider's org (else the credential's own), or `<org>/<name>`. Provide either id or name.
 
 ### Read-Only
 

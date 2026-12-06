@@ -3,7 +3,6 @@ package provider_test
 import (
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"sync"
 	"testing"
 	"time"
@@ -27,7 +26,7 @@ func TestAppImport_AnAdoptingApplyLeavesNoTimestampUnknown(t *testing.T) {
 		Type: "web", Port: 8080, Ingress: "internal", Status: "running", MinScale: 1, MaxScale: 1,
 		CPULimit: "500m", MemoryLimit: "512Mi",
 		CreatedAt: stamp, UpdatedAt: stamp}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := newProjectServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
 		switch {
@@ -83,7 +82,7 @@ func TestProjectImport_AnAdoptingApplyLeavesNoTimestampUnknown(t *testing.T) {
 	project := client.Project{ID: "proj-1", OrganizationID: "org-1", Name: "errors", DisplayName: "errors",
 		Status: "active", Namespace: "fp-errors", CreatedAt: stamp, UpdatedAt: stamp}
 	deleted := false
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := newProjectServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
 		switch {

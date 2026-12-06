@@ -29,7 +29,7 @@ func NewBucketLifecycleRuleResource() resource.Resource {
 
 // BucketLifecycleRuleResource defines the resource implementation.
 type BucketLifecycleRuleResource struct {
-	client *client.Client
+	client *providerData
 }
 
 // BucketLifecycleRuleResourceModel describes the resource data model.
@@ -117,7 +117,7 @@ func (r *BucketLifecycleRuleResource) Configure(_ context.Context, req resource.
 	if req.ProviderData == nil {
 		return
 	}
-	c, ok := req.ProviderData.(*client.Client)
+	c, ok := req.ProviderData.(*providerData)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Resource Configure Type",

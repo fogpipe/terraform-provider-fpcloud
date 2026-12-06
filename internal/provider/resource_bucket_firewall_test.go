@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
@@ -51,7 +50,7 @@ func TestBucket_WebsiteFirewallFollowsTheWebsite(t *testing.T) {
 		}
 		return out
 	}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := newNamedProjectServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
 		if r.Method != http.MethodGet {
@@ -195,7 +194,7 @@ func TestBucket_ProjectAndFirewallByName(t *testing.T) {
 		}
 		return out
 	}
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	srv := newProjectServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		mu.Lock()
 		defer mu.Unlock()
 		if r.Method != http.MethodGet {
@@ -278,7 +277,7 @@ resource "fpcloud_bucket" "site" {
 					resource.TestCheckResourceAttr(name, "project_id", "proj-1"),
 					resource.TestCheckResourceAttr(name, "firewall", "office"),
 					resource.TestCheckResourceAttr(name, "firewall_id", "fw-1"),
-					wrote("POST /api/v1/projects/demo/buckets", "PUT /api/v1/buckets/bkt-1/website"),
+					wrote("POST /api/v1/projects/proj-1/buckets", "PUT /api/v1/buckets/bkt-1/website"),
 				),
 			},
 			{

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/fogpipe/cloud-cli/pkg/client"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -14,7 +13,7 @@ var _ datasource.DataSource = &ProjectDataSource{}
 
 // ProjectDataSource defines the data source implementation.
 type ProjectDataSource struct {
-	client *client.Client
+	client *providerData
 }
 
 // ProjectDataSourceModel describes the data source data model.
@@ -45,7 +44,7 @@ func (d *ProjectDataSource) Schema(_ context.Context, _ datasource.SchemaRequest
 				Computed:    true,
 			},
 			"name": schema.StringAttribute{
-				Description: "The project name. Provide either id or name.",
+				Description: "The project's name, looked up in the provider's org (else the credential's own), or `<org>/<name>`. Provide either id or name.",
 				Optional:    true,
 				Computed:    true,
 			},
@@ -70,11 +69,11 @@ func (d *ProjectDataSource) Configure(_ context.Context, req datasource.Configur
 		return
 	}
 
-	c, ok := req.ProviderData.(*client.Client)
+	c, ok := req.ProviderData.(*providerData)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Data Source Configure Type",
-			fmt.Sprintf("Expected *client.Client, got: %T.", req.ProviderData),
+			fmt.Sprintf("Expected *providerData, got: %T.", req.ProviderData),
 		)
 		return
 	}
@@ -97,50 +96,34 @@ func (d *ProjectDataSource) Read(ctx context.Context, req datasource.ReadRequest
 		return
 	}
 
-	var project *client.Project
-
-	if !data.ID.IsNull() && data.ID.ValueString() != "" {
-		// Lookup by ID.
-		p, err := d.client.GetProject(ctx, data.ID.ValueString())
+	// An id is read as it is; a name is looked up in one organization, the
+	// provider's or the one it names itself (`<org>/<name>`), never across
+	// them.
+	ref := data.ID.ValueString()
+	if data.ID.IsNull() || ref == "" {
+		id, err := d.client.projectID(ctx, data.Name.ValueString())
 		if err != nil {
-			resp.Diagnostics.AddError(
-				"Unable to Read Project",
-				fmt.Sprintf("Could not read project ID %s: %s", data.ID.ValueString(), err),
-			)
+			resp.Diagnostics.AddError("Project Not Found",
+				fmt.Sprintf("No project %q could be read: %s", data.Name.ValueString(), err))
 			return
 		}
-		project = p
-	} else {
-		// Lookup by name: list all projects and filter.
-		projects, err := d.client.ListProjects(ctx)
-		if err != nil {
-			resp.Diagnostics.AddError(
-				"Unable to List Projects",
-				fmt.Sprintf("Could not list projects: %s", err),
-			)
-			return
-		}
-
-		targetName := data.Name.ValueString()
-		for _, p := range projects {
-			if p.Name == targetName {
-				project = p
-				break
-			}
-		}
-
-		if project == nil {
-			resp.Diagnostics.AddError(
-				"Project Not Found",
-				fmt.Sprintf("No project found with name %q.", targetName),
-			)
-			return
-		}
+		ref = id
+	}
+	project, err := d.client.GetProject(ctx, ref)
+	if err != nil {
+		resp.Diagnostics.AddError(
+			"Unable to Read Project",
+			fmt.Sprintf("Could not read project %s: %s", ref, err),
+		)
+		return
 	}
 
 	// Map response to model.
 	data.ID = types.StringValue(project.ID)
-	data.Name = types.StringValue(project.Name)
+	if data.Name.IsNull() || data.Name.IsUnknown() {
+		// As written when it was given: `<org>/<name>` is the same project.
+		data.Name = types.StringValue(project.Name)
+	}
 	data.DisplayName = types.StringValue(project.Name) // display_name falls back to name
 	data.Status = types.StringValue("active")
 	data.CreatedAt = types.StringValue(project.CreatedAt.Format("2006-01-02T15:04:05Z"))

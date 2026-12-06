@@ -33,7 +33,7 @@ func NewOIDCFederationResource() resource.Resource {
 
 // OIDCFederationResource defines the resource implementation.
 type OIDCFederationResource struct {
-	client *client.Client
+	client *providerData
 }
 
 // OIDCFederationResourceModel describes the resource data model.
@@ -129,7 +129,7 @@ func (r *OIDCFederationResource) Configure(_ context.Context, req resource.Confi
 	if req.ProviderData == nil {
 		return
 	}
-	c, ok := req.ProviderData.(*client.Client)
+	c, ok := req.ProviderData.(*providerData)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Resource Configure Type",

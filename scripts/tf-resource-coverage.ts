@@ -100,13 +100,15 @@ function clientMethods(source: string): Set<string> {
 }
 
 // --- internal/provider/*.go: every `.client.Method(` call site ---
+// A resource calls through its `client` field; the provider data that field
+// holds embeds the client, and its own resolvers call it as `.Client.Method(`.
 function calledMethods(providerDir: string): Set<string> {
   const called = new Set<string>();
   for (const entry of Deno.readDirSync(providerDir)) {
     if (!entry.isFile || !entry.name.endsWith(".go")) continue;
     if (entry.name.endsWith("_test.go")) continue;
     const src = Deno.readTextFileSync(`${providerDir}/${entry.name}`);
-    for (const m of src.matchAll(/\.client\.([A-Za-z0-9_]+)\(/g)) {
+    for (const m of src.matchAll(/\.[cC]lient\.([A-Za-z0-9_]+)\(/g)) {
       called.add(m[1]);
     }
   }

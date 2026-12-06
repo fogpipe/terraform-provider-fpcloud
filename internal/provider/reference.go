@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 
-	"github.com/fogpipe/cloud-cli/pkg/client"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -32,7 +31,7 @@ type referenceKind struct {
 	// name and noun name the kind in a diagnostic, bare and with its article.
 	name    string
 	noun    string
-	resolve func(ctx context.Context, c *client.Client, ref string) (string, error)
+	resolve func(ctx context.Context, c *providerData, ref string) (string, error)
 }
 
 // projectReference is `project`, by name or id, beside its `project_id`.
@@ -41,12 +40,8 @@ var projectReference = referenceKind{
 	partner: "project_id",
 	name:    "project",
 	noun:    "a project",
-	resolve: func(ctx context.Context, c *client.Client, ref string) (string, error) {
-		project, err := c.GetProject(ctx, ref)
-		if err != nil {
-			return "", err
-		}
-		return project.ID, nil
+	resolve: func(ctx context.Context, c *providerData, ref string) (string, error) {
+		return c.projectID(ctx, ref)
 	},
 }
 
@@ -57,7 +52,7 @@ var orgReference = referenceKind{
 	partner: "organization_id",
 	name:    "organization",
 	noun:    "an organization",
-	resolve: func(ctx context.Context, c *client.Client, ref string) (string, error) {
+	resolve: func(ctx context.Context, c *providerData, ref string) (string, error) {
 		org, err := c.GetOrg(ctx, ref)
 		if err != nil {
 			return "", err
@@ -69,7 +64,7 @@ var orgReference = referenceKind{
 // planProjectReference decides what a changed `project` on a project-scoped
 // resource is, and returns the `project_id` the plan carries and whether the
 // change replaces the resource. See referenceKind.plan.
-func planProjectReference(ctx context.Context, c *client.Client, config, stateRef, stateID types.String, diags *diag.Diagnostics) (types.String, bool) {
+func planProjectReference(ctx context.Context, c *providerData, config, stateRef, stateID types.String, diags *diag.Diagnostics) (types.String, bool) {
 	return projectReference.plan(ctx, c, config, stateRef, stateID, diags)
 }
 
@@ -86,7 +81,7 @@ func planProjectReference(ctx context.Context, c *client.Client, config, stateRe
 // and a plan without one meets: its reference then holds either what was
 // written or the id the API answered, so it is resolved too, and the plan
 // records the id.
-func (k referenceKind) plan(ctx context.Context, c *client.Client, config, stateRef, stateID types.String, diags *diag.Diagnostics) (types.String, bool) {
+func (k referenceKind) plan(ctx context.Context, c *providerData, config, stateRef, stateID types.String, diags *diag.Diagnostics) (types.String, bool) {
 	recorded := !stateID.IsNull() && !stateID.IsUnknown() && stateID.ValueString() != ""
 	switch {
 	case config.IsUnknown():
@@ -127,7 +122,7 @@ func (k referenceKind) plan(ctx context.Context, c *client.Client, config, state
 // nothing else in its plan: each changed one is resolved, its id is planned,
 // and the plan replaces the resource when one names a different resource. It
 // reports whether one does.
-func planReferences(ctx context.Context, c *client.Client, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse, kinds ...referenceKind) bool {
+func planReferences(ctx context.Context, c *providerData, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse, kinds ...referenceKind) bool {
 	// Nothing to compare against on create, and nothing to plan on destroy.
 	if req.State.Raw.IsNull() || req.Plan.Raw.IsNull() {
 		return false
@@ -236,7 +231,7 @@ func referenceTarget(ref, id types.String) string {
 // resolveReference fills id from ref when the API's answer carried none, so a
 // resource whose answers never name it still records the id a plan compares.
 // A null reference has nothing to resolve and leaves id null.
-func resolveReference(ctx context.Context, c *client.Client, k referenceKind, ref types.String, id *types.String, diags *diag.Diagnostics) {
+func resolveReference(ctx context.Context, c *providerData, k referenceKind, ref types.String, id *types.String, diags *diag.Diagnostics) {
 	if !id.IsNull() && !id.IsUnknown() && id.ValueString() != "" {
 		return
 	}

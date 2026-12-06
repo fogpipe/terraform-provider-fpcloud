@@ -25,7 +25,7 @@ func NewWebhookResource() resource.Resource {
 
 // WebhookResource defines the resource implementation.
 type WebhookResource struct {
-	client *client.Client
+	client *providerData
 }
 
 // WebhookResourceModel describes the resource data model.
@@ -114,7 +114,7 @@ func (r *WebhookResource) Configure(_ context.Context, req resource.ConfigureReq
 	if req.ProviderData == nil {
 		return
 	}
-	c, ok := req.ProviderData.(*client.Client)
+	c, ok := req.ProviderData.(*providerData)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Resource Configure Type",

@@ -29,7 +29,7 @@ func NewRegistryVisibilityResource() resource.Resource {
 
 // RegistryVisibilityResource defines the resource implementation.
 type RegistryVisibilityResource struct {
-	client *client.Client
+	client *providerData
 }
 
 // RegistryVisibilityResourceModel describes the resource data model.
@@ -104,7 +104,7 @@ func (r *RegistryVisibilityResource) Configure(_ context.Context, req resource.C
 	if req.ProviderData == nil {
 		return
 	}
-	c, ok := req.ProviderData.(*client.Client)
+	c, ok := req.ProviderData.(*providerData)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Resource Configure Type",
@@ -128,8 +128,12 @@ func (r *RegistryVisibilityResource) Create(ctx context.Context, req resource.Cr
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	inProject := r.client.createProjectID(ctx, plan.Project, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
-	record, err := r.set(ctx, plan.Project.ValueString(), &plan)
+	record, err := r.set(ctx, inProject, &plan)
 	if err != nil {
 		resp.Diagnostics.AddError("Error setting registry visibility", err.Error())
 		return

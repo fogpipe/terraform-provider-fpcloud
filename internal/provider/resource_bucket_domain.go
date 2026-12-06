@@ -27,7 +27,7 @@ func NewBucketDomainResource() resource.Resource {
 
 // BucketDomainResource attaches a custom domain to a website bucket (#342).
 type BucketDomainResource struct {
-	client *client.Client
+	client *providerData
 }
 
 // BucketDomainResourceModel describes the resource data model.
@@ -103,7 +103,7 @@ func (r *BucketDomainResource) Configure(_ context.Context, req resource.Configu
 	if req.ProviderData == nil {
 		return
 	}
-	c, ok := req.ProviderData.(*client.Client)
+	c, ok := req.ProviderData.(*providerData)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Resource Configure Type",

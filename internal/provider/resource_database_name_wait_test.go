@@ -3,7 +3,6 @@ package provider_test
 import (
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"sync"
 	"testing"
 	"time"
@@ -73,7 +72,7 @@ func TestDatabase_CreateWaitsForANameStillBeingTornDown(t *testing.T) {
 		CPU: "250m", Memory: "512Mi", Storage: "10Gi", Instances: 2,
 		CreatedAt: stamp, UpdatedAt: stamp,
 	}}
-	srv := httptest.NewServer(http.HandlerFunc(stub.serve))
+	srv := newNamedProjectServer(http.HandlerFunc(stub.serve))
 	t.Cleanup(srv.Close)
 	t.Setenv("FPCLOUD_API_URL", srv.URL)
 	t.Setenv("FPCLOUD_API_KEY", "fp-test")

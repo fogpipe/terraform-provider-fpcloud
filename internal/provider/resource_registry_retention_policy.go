@@ -30,7 +30,7 @@ func NewRegistryRetentionPolicyResource() resource.Resource {
 
 // RegistryRetentionPolicyResource defines the resource implementation.
 type RegistryRetentionPolicyResource struct {
-	client *client.Client
+	client *providerData
 }
 
 // RegistryRetentionPolicyResourceModel describes the resource data model.
@@ -122,7 +122,7 @@ func (r *RegistryRetentionPolicyResource) Configure(_ context.Context, req resou
 	if req.ProviderData == nil {
 		return
 	}
-	c, ok := req.ProviderData.(*client.Client)
+	c, ok := req.ProviderData.(*providerData)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Resource Configure Type",

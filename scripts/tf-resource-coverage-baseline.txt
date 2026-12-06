@@ -11,7 +11,6 @@
 # (ADR-284), so neither listing is a resource's.
 ListOrgServiceAccounts
 ListServiceAccounts
-GetMe
 # A pod's identity token traded for a short-lived key: the client does it for
 # itself when it is built from a pod identity, so it is how the provider signs
 # in, never something it declares.
@@ -210,6 +209,9 @@ DeletePaymentMethod
 # checkout for someone signed in to complete, once, and leaves nothing a
 # configuration could converge on.
 PayInvoice
+# a payment is what that checkout started, read again while it is in flight so
+# the person who paid sees how it ended. It is a record, never desired state.
+GetBillingPayment
 # who an organization's invoices are made out to: a legal name, an address and
 # a VAT number, entered once by whoever is responsible for the bill and checked
 # against the EU's VAT register. Personal and legal data in state files, for a

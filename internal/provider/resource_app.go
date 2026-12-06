@@ -32,7 +32,7 @@ var (
 
 // AppResource defines the resource implementation.
 type AppResource struct {
-	client *client.Client
+	client *providerData
 }
 
 // AppResourceModel describes the resource data model.
@@ -468,11 +468,11 @@ func (r *AppResource) Configure(_ context.Context, req resource.ConfigureRequest
 	if req.ProviderData == nil {
 		return
 	}
-	c, ok := req.ProviderData.(*client.Client)
+	c, ok := req.ProviderData.(*providerData)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Resource Configure Type",
-			fmt.Sprintf("Expected *client.Client, got: %T.", req.ProviderData),
+			fmt.Sprintf("Expected *providerData, got: %T.", req.ProviderData),
 		)
 		return
 	}
@@ -482,6 +482,10 @@ func (r *AppResource) Configure(_ context.Context, req resource.ConfigureRequest
 func (r *AppResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan AppResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	inProject := r.client.createProjectID(ctx, plan.Project, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -542,10 +546,10 @@ func (r *AppResource) Create(ctx context.Context, req resource.CreateRequest, re
 	// plan declares and never spends a rollout at the platform's default.
 	createReq.CPULimit, createReq.MemoryLimit = plan.CPULimit.ValueString(), plan.MemoryLimit.ValueString()
 
-	app, err := r.client.CreateApp(ctx, plan.Project.ValueString(), createReq)
+	app, err := r.client.CreateApp(ctx, inProject, createReq)
 	if err != nil {
 		if isAlreadyExists(err) && plan.AdoptExisting.ValueBool() {
-			existing, ferr := r.findAppByName(ctx, plan.Project.ValueString(), plan.Name.ValueString())
+			existing, ferr := r.findAppByName(ctx, inProject, plan.Name.ValueString())
 			if ferr != nil {
 				resp.Diagnostics.AddError(
 					"Error adopting existing app",
@@ -583,7 +587,7 @@ func (r *AppResource) Create(ctx context.Context, req resource.CreateRequest, re
 		return
 	}
 
-	if err := awaitDeployment(ctx, r.client, app, plan.WaitForRollout.ValueBool()); err != nil {
+	if err := awaitDeployment(ctx, r.client.Client, app, plan.WaitForRollout.ValueBool()); err != nil {
 		resp.Diagnostics.AddError("Error deploying app", err.Error())
 		return
 	}
@@ -806,7 +810,7 @@ func (r *AppResource) converge(ctx context.Context, plan, state *AppResourceMode
 			diags.AddError("Error deploying app", err.Error())
 			return nil
 		}
-		if err := awaitDeployment(ctx, r.client, deployed, plan.WaitForRollout.ValueBool()); err != nil {
+		if err := awaitDeployment(ctx, r.client.Client, deployed, plan.WaitForRollout.ValueBool()); err != nil {
 			diags.AddError("Error deploying app", err.Error())
 			return nil
 		}
@@ -1085,7 +1089,7 @@ func (r *AppResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanReq
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	firewallID := planFirewallReference(ctx, r.client, referenceTarget(state.Project, state.ProjectID), config.Firewall, state.Firewall, state.FirewallID, &resp.Diagnostics)
+	firewallID := planFirewallReference(ctx, r.client.Client, referenceTarget(state.Project, state.ProjectID), config.Firewall, state.Firewall, state.FirewallID, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -1140,29 +1144,15 @@ func (r *AppResource) ImportState(ctx context.Context, req resource.ImportStateR
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), app.ID)...)
 }
 
-// findAppByName resolves an app by name within a project. projectRef may be a
-// project id or a project name.
+// findAppByName resolves an app by name within a project. projectRef is a
+// project reference as providerData.projectID takes it.
 func (r *AppResource) findAppByName(ctx context.Context, projectRef, name string) (*client.App, error) {
-	projectID := projectRef
-	if _, err := r.client.GetProject(ctx, projectRef); err != nil {
-		if !isNotFound(err) {
-			return nil, err
-		}
-		projects, lerr := r.client.ListProjects(ctx)
-		if lerr != nil {
-			return nil, lerr
-		}
-		found := false
-		for _, p := range projects {
-			if p.Name == projectRef {
-				projectID = p.ID
-				found = true
-				break
-			}
-		}
-		if !found {
-			return nil, fmt.Errorf("project %q is %w", projectRef, errNotAccessible)
-		}
+	projectID, err := r.client.projectID(ctx, projectRef)
+	if isNotFound(err) {
+		return nil, fmt.Errorf("project %q is %w", projectRef, errNotAccessible)
+	}
+	if err != nil {
+		return nil, err
 	}
 
 	apps, err := r.client.ListApps(ctx, projectID)

@@ -3,7 +3,6 @@ package provider_test
 import (
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"regexp"
 	"sync"
 	"testing"
@@ -64,7 +63,7 @@ func newProjectStub(t *testing.T, refusals ...map[string]string) *projectStub {
 		ID: "proj-1", OrganizationID: "org-1", Name: "shop", DisplayName: "shop",
 		Status: "active", Namespace: "yqw-shop", Egress: "restricted", CreatedAt: stamp, UpdatedAt: stamp,
 	}}
-	srv := httptest.NewServer(http.HandlerFunc(stub.serve))
+	srv := newProjectServer(http.HandlerFunc(stub.serve))
 	t.Cleanup(srv.Close)
 	t.Setenv("FPCLOUD_API_URL", srv.URL)
 	t.Setenv("FPCLOUD_API_KEY", "fp-test")

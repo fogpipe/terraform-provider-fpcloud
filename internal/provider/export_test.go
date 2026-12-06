@@ -3,6 +3,8 @@ package provider
 import (
 	"context"
 	"time"
+
+	"github.com/fogpipe/cloud-cli/pkg/client"
 )
 
 // RotationRequested is rotationRequested, reachable from the external test package.
@@ -39,4 +41,10 @@ func SetFirewallTimeout(t interface{ Cleanup(func()) }, d time.Duration) {
 	prev := firewallTimeout
 	firewallTimeout = d
 	t.Cleanup(func() { firewallTimeout = prev })
+}
+
+// ProviderData is what a configured provider hands its resources, for a test
+// that configures one by hand: the client, and no provider `org`.
+func ProviderData(c *client.Client) any {
+	return &providerData{Client: c}
 }

@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io/fs"
 	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -509,7 +508,7 @@ func startFakeFirewallAPI(t *testing.T) *fakeFirewallAPI {
 	t.Helper()
 	terraformBinary(t)
 	api := &fakeFirewallAPI{}
-	srv := httptest.NewServer(api)
+	srv := newProjectServer(api)
 	t.Cleanup(srv.Close)
 	t.Setenv("FPCLOUD_API_URL", srv.URL)
 	t.Setenv("FPCLOUD_API_KEY", "fp-test")

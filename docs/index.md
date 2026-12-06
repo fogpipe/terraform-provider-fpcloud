@@ -33,3 +33,4 @@ provider "fpcloud" {
 
 - `api_key` (String, Sensitive) API key for Fogpipe. Can also be set via the FPCLOUD_API_KEY environment variable, or inherited from the fpcloud CLI login — an API key in the fpcloud config.yaml (the nearest .fpcloud/ at or above the working directory, else ~/.fpcloud), or the OIDC token from `fpcloud login` via `fpcloud get-token` (requires the fpcloud CLI on PATH).
 - `api_url` (String) API URL for Fogpipe. Defaults to https://api.cloud.fogpipe.com. Can also be set via the FPCLOUD_API_URL environment variable, or inherited from the fpcloud CLI config.
+- `org` (String) The organization a project named by its name alone is looked up in: its short id, id or name. A project's name is unique only within its organization, so `project = "web"` means the project called web in this one. Defaults to the organization of the credential. A project can also be named as `<org>/<project>`, or by its id, whatever this says.

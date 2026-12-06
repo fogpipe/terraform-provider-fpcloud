@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
-	"net/http/httptest"
 	"regexp"
 	"strings"
 	"sync"
@@ -50,7 +49,7 @@ func startFakeReferenceAPI(t *testing.T) *fakeReferenceAPI {
 		secrets:   map[string]*client.Secret{},
 		jobs:      map[string]*client.Job{},
 	}
-	srv := httptest.NewServer(api)
+	srv := newProjectServer(api)
 	t.Cleanup(srv.Close)
 	t.Setenv("FPCLOUD_API_URL", srv.URL)
 	t.Setenv("FPCLOUD_API_KEY", "fp-test")

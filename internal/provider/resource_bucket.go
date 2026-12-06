@@ -22,7 +22,7 @@ var (
 
 // BucketResource defines the resource implementation.
 type BucketResource struct {
-	client *client.Client
+	client *providerData
 }
 
 // BucketResourceModel describes the resource data model.
@@ -196,11 +196,11 @@ func (r *BucketResource) Configure(_ context.Context, req resource.ConfigureRequ
 	if req.ProviderData == nil {
 		return
 	}
-	c, ok := req.ProviderData.(*client.Client)
+	c, ok := req.ProviderData.(*providerData)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Resource Configure Type",
-			fmt.Sprintf("Expected *client.Client, got: %T.", req.ProviderData),
+			fmt.Sprintf("Expected *providerData, got: %T.", req.ProviderData),
 		)
 		return
 	}
@@ -213,12 +213,16 @@ func (r *BucketResource) Create(ctx context.Context, req resource.CreateRequest,
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	inProject := r.client.createProjectID(ctx, plan.Project, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	// The firewall rides on the create, before anything of the bucket is
 	// served: attached after the website is enabled, the site is open until
 	// the edge has taken the attach.
 	firewall := plan.Firewall.ValueString()
-	bucket, err := r.client.CreateBucket(ctx, plan.Project.ValueString(), client.CreateBucketRequest{
+	bucket, err := r.client.CreateBucket(ctx, inProject, client.CreateBucketRequest{
 		Name:       plan.Name.ValueString(),
 		PublicRead: optionalBool(plan.PublicRead),
 		Firewall:   firewall,
@@ -456,7 +460,7 @@ func (r *BucketResource) ModifyPlan(ctx context.Context, req resource.ModifyPlan
 		resp.Diagnostics.Append(resp.Plan.SetAttribute(ctx, path.Root("firewall_id"), types.StringUnknown())...)
 		return
 	}
-	firewallID := planFirewallReference(ctx, r.client, projectID.ValueString(), config.Firewall, state.Firewall, state.FirewallID, &resp.Diagnostics)
+	firewallID := planFirewallReference(ctx, r.client.Client, projectID.ValueString(), config.Firewall, state.Firewall, state.FirewallID, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}

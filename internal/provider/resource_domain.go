@@ -29,7 +29,7 @@ func NewDomainResource() resource.Resource {
 
 // DomainResource defines the resource implementation.
 type DomainResource struct {
-	client *client.Client
+	client *providerData
 }
 
 // DomainResourceModel describes the resource data model.
@@ -168,7 +168,7 @@ func (r *DomainResource) Configure(_ context.Context, req resource.ConfigureRequ
 	if req.ProviderData == nil {
 		return
 	}
-	c, ok := req.ProviderData.(*client.Client)
+	c, ok := req.ProviderData.(*providerData)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Resource Configure Type",

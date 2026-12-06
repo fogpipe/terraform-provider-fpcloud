@@ -43,7 +43,7 @@ func NewFirewallResource() resource.Resource {
 // client addresses, attached to apps and bucket websites by their own
 // `firewall` attribute. Its rules are declared inline and are the whole list.
 type FirewallResource struct {
-	client *client.Client
+	client *providerData
 }
 
 // FirewallResourceModel describes the resource data model.
@@ -226,11 +226,11 @@ func (r *FirewallResource) Configure(_ context.Context, req resource.ConfigureRe
 	if req.ProviderData == nil {
 		return
 	}
-	c, ok := req.ProviderData.(*client.Client)
+	c, ok := req.ProviderData.(*providerData)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Resource Configure Type",
-			fmt.Sprintf("Expected *client.Client, got: %T.", req.ProviderData),
+			fmt.Sprintf("Expected *providerData, got: %T.", req.ProviderData),
 		)
 		return
 	}
@@ -376,13 +376,17 @@ func (r *FirewallResource) Create(ctx context.Context, req resource.CreateReques
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	inProject := r.client.createProjectID(ctx, plan.Project, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 	rules := firewallRulesFromModel(ctx, plan.Rules, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 	// A firewall is attached to nothing when it is created, so there is no
 	// caller to lock out and no target to wait for.
-	fw, err := r.client.CreateFirewall(ctx, plan.Project.ValueString(), client.CreateFirewallRequest{
+	fw, err := r.client.CreateFirewall(ctx, inProject, client.CreateFirewallRequest{
 		Name:          plan.Name.ValueString(),
 		Description:   plan.Description.ValueString(),
 		DefaultAction: plan.DefaultAction.ValueString(),

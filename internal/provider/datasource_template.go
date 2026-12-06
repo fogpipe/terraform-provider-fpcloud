@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/fogpipe/cloud-cli/pkg/client"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
@@ -19,7 +18,7 @@ var _ datasource.DataSource = &TemplateDataSource{}
 // written from this data source — the image, env, inputs and needs it reports
 // are what a fpcloud_app, fpcloud_database and fpcloud_bucket take.
 type TemplateDataSource struct {
-	client *client.Client
+	client *providerData
 }
 
 // TemplateDataSourceModel describes the data source data model.
@@ -196,11 +195,11 @@ func (d *TemplateDataSource) Configure(_ context.Context, req datasource.Configu
 	if req.ProviderData == nil {
 		return
 	}
-	c, ok := req.ProviderData.(*client.Client)
+	c, ok := req.ProviderData.(*providerData)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Data Source Configure Type",
-			fmt.Sprintf("Expected *client.Client, got: %T.", req.ProviderData),
+			fmt.Sprintf("Expected *providerData, got: %T.", req.ProviderData),
 		)
 		return
 	}

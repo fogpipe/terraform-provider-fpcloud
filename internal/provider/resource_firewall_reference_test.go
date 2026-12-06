@@ -3,7 +3,6 @@ package provider_test
 import (
 	"context"
 	"fmt"
-	"net/http/httptest"
 	"regexp"
 	"testing"
 	"time"
@@ -123,12 +122,12 @@ resource "fpcloud_firewall" "office" {
 func TestFirewall_StateWithoutProjectIDTakesASpellingInPlace(t *testing.T) {
 	ctx := context.Background()
 	api := &fakeFirewallAPI{}
-	srv := httptest.NewServer(api)
+	srv := newProjectServer(api)
 	t.Cleanup(srv.Close)
 
 	r := provider.NewFirewallResource()
 	var configured fwresource.ConfigureResponse
-	r.(fwresource.ResourceWithConfigure).Configure(ctx, fwresource.ConfigureRequest{ProviderData: client.New(srv.URL, "fp-test")}, &configured)
+	r.(fwresource.ResourceWithConfigure).Configure(ctx, fwresource.ConfigureRequest{ProviderData: provider.ProviderData(client.New(srv.URL, "fp-test"))}, &configured)
 	modifier, ok := r.(fwresource.ResourceWithModifyPlan)
 	if !ok {
 		t.Fatal("fpcloud_firewall has no ModifyPlan, so nothing can tell another spelling of its project from another project")

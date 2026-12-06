@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/fogpipe/cloud-cli/pkg/client"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/types"
@@ -14,7 +13,7 @@ var _ datasource.DataSource = &AppDataSource{}
 
 // AppDataSource defines the data source implementation.
 type AppDataSource struct {
-	client *client.Client
+	client *providerData
 }
 
 // AppDataSourceModel describes the data source data model.
@@ -98,11 +97,11 @@ func (d *AppDataSource) Configure(_ context.Context, req datasource.ConfigureReq
 		return
 	}
 
-	c, ok := req.ProviderData.(*client.Client)
+	c, ok := req.ProviderData.(*providerData)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Data Source Configure Type",
-			fmt.Sprintf("Expected *client.Client, got: %T.", req.ProviderData),
+			fmt.Sprintf("Expected *providerData, got: %T.", req.ProviderData),
 		)
 		return
 	}

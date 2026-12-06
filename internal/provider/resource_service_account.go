@@ -30,7 +30,7 @@ func NewServiceAccountResource() resource.Resource {
 
 // ServiceAccountResource defines the resource implementation.
 type ServiceAccountResource struct {
-	client *client.Client
+	client *providerData
 }
 
 // ServiceAccountResourceModel describes the resource data model.
@@ -138,7 +138,7 @@ func (r *ServiceAccountResource) Configure(_ context.Context, req resource.Confi
 	if req.ProviderData == nil {
 		return
 	}
-	c, ok := req.ProviderData.(*client.Client)
+	c, ok := req.ProviderData.(*providerData)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Resource Configure Type",
@@ -199,6 +199,10 @@ func (r *ServiceAccountResource) Create(ctx context.Context, req resource.Create
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	inProject := r.client.createProjectID(ctx, plan.Project, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	body := client.CreateServiceAccountRequest{
 		Name:        plan.Name.ValueString(),
@@ -213,7 +217,7 @@ func (r *ServiceAccountResource) Create(ctx context.Context, req resource.Create
 	if !plan.Org.IsNull() {
 		sa, err = r.client.CreateOrgServiceAccount(ctx, plan.Org.ValueString(), body)
 	} else {
-		sa, err = r.client.CreateServiceAccount(ctx, plan.Project.ValueString(), body)
+		sa, err = r.client.CreateServiceAccount(ctx, inProject, body)
 	}
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating service account", err.Error())

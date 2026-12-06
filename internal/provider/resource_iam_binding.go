@@ -34,7 +34,7 @@ func NewIAMBindingResource() resource.Resource {
 // IAMBindingResource is one binding: a member, a role and a target, the target
 // an organization, a project, or a resource in one of them.
 type IAMBindingResource struct {
-	client *client.Client
+	client *providerData
 }
 
 // IAMBindingResourceModel describes the resource data model.
@@ -176,7 +176,7 @@ func (r *IAMBindingResource) Configure(_ context.Context, req resource.Configure
 	if req.ProviderData == nil {
 		return
 	}
-	c, ok := req.ProviderData.(*client.Client)
+	c, ok := req.ProviderData.(*providerData)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Resource Configure Type",

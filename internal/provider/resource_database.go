@@ -32,7 +32,7 @@ func NewDatabaseResource() resource.Resource {
 
 // DatabaseResource defines the resource implementation.
 type DatabaseResource struct {
-	client *client.Client
+	client *providerData
 }
 
 // DatabaseBackupModel describes the backup configuration block.
@@ -264,7 +264,7 @@ func (r *DatabaseResource) Configure(_ context.Context, req resource.ConfigureRe
 	if req.ProviderData == nil {
 		return
 	}
-	c, ok := req.ProviderData.(*client.Client)
+	c, ok := req.ProviderData.(*providerData)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Resource Configure Type",
@@ -278,6 +278,10 @@ func (r *DatabaseResource) Configure(_ context.Context, req resource.ConfigureRe
 func (r *DatabaseResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan DatabaseResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	inProject := r.client.createProjectID(ctx, plan.Project, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -296,7 +300,7 @@ func (r *DatabaseResource) Create(ctx context.Context, req resource.CreateReques
 		Extensions:  extensionNames(plan.Extensions),
 	}
 	db, err := createWaitingForName(ctx, "DATABASE_TEARING_DOWN", func(ctx context.Context) (*client.Database, error) {
-		return r.client.CreateDatabase(ctx, plan.Project.ValueString(), apiReq)
+		return r.client.CreateDatabase(ctx, inProject, apiReq)
 	})
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating database", err.Error())
@@ -308,7 +312,7 @@ func (r *DatabaseResource) Create(ctx context.Context, req resource.CreateReques
 	// running, not when its row exists. Waiting here is what makes an app's first
 	// migration meet its declared extensions rather than a permission error
 	// (fogpipe/cloud-workspace#219).
-	if ready, werr := awaitDatabaseRunning(ctx, r.client, db.ID); werr != nil {
+	if ready, werr := awaitDatabaseRunning(ctx, r.client.Client, db.ID); werr != nil {
 		resp.Diagnostics.AddError("Error waiting for the database", werr.Error())
 		return
 	} else if ready != nil {

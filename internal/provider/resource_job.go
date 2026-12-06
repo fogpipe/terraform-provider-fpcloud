@@ -30,7 +30,7 @@ func NewJobResource() resource.Resource {
 
 // JobResource defines the resource implementation.
 type JobResource struct {
-	client *client.Client
+	client *providerData
 }
 
 // JobResourceModel describes the resource data model.
@@ -231,7 +231,7 @@ func (r *JobResource) Configure(_ context.Context, req resource.ConfigureRequest
 	if req.ProviderData == nil {
 		return
 	}
-	c, ok := req.ProviderData.(*client.Client)
+	c, ok := req.ProviderData.(*providerData)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Resource Configure Type",
@@ -245,6 +245,10 @@ func (r *JobResource) Configure(_ context.Context, req resource.ConfigureRequest
 func (r *JobResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var plan JobResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
+	if resp.Diagnostics.HasError() {
+		return
+	}
+	inProject := r.client.createProjectID(ctx, plan.Project, &resp.Diagnostics)
 	if resp.Diagnostics.HasError() {
 		return
 	}
@@ -289,7 +293,7 @@ func (r *JobResource) Create(ctx context.Context, req resource.CreateRequest, re
 		return
 	}
 
-	job, err := r.client.CreateJob(ctx, plan.Project.ValueString(), createReq)
+	job, err := r.client.CreateJob(ctx, inProject, createReq)
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating job", err.Error())
 		return
@@ -348,8 +352,8 @@ func appReference(projectID string) referenceKind {
 		partner: "app_id",
 		name:    "app",
 		noun:    "an app",
-		resolve: func(ctx context.Context, c *client.Client, ref string) (string, error) {
-			return resolveApp(ctx, c, projectID, ref)
+		resolve: func(ctx context.Context, c *providerData, ref string) (string, error) {
+			return resolveApp(ctx, c.Client, projectID, ref)
 		},
 	}
 }

@@ -3,7 +3,6 @@ package provider_test
 import (
 	"encoding/json"
 	"net/http"
-	"net/http/httptest"
 	"regexp"
 	"sync"
 	"testing"
@@ -79,7 +78,7 @@ func newAdoptStub(t *testing.T) *adoptStub {
 			CPULimit: "500m", MemoryLimit: "512Mi", CreatedAt: stamp, UpdatedAt: stamp},
 		config: map[string]string{"FOO": "old", "STALE": "1"},
 	}
-	srv := httptest.NewServer(http.HandlerFunc(s.serve))
+	srv := newProjectServer(http.HandlerFunc(s.serve))
 	t.Cleanup(srv.Close)
 	t.Setenv("FPCLOUD_API_URL", srv.URL)
 	t.Setenv("FPCLOUD_API_KEY", "fp-test")

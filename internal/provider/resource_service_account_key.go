@@ -24,7 +24,7 @@ func NewServiceAccountKeyResource() resource.Resource {
 
 // ServiceAccountKeyResource defines the resource implementation.
 type ServiceAccountKeyResource struct {
-	client *client.Client
+	client *providerData
 }
 
 // ServiceAccountKeyResourceModel describes the resource data model.
@@ -85,7 +85,7 @@ func (r *ServiceAccountKeyResource) Configure(_ context.Context, req resource.Co
 	if req.ProviderData == nil {
 		return
 	}
-	c, ok := req.ProviderData.(*client.Client)
+	c, ok := req.ProviderData.(*providerData)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Resource Configure Type",

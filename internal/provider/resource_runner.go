@@ -30,7 +30,7 @@ func NewRunnerResource() resource.Resource {
 
 // RunnerResource defines the resource implementation.
 type RunnerResource struct {
-	client *client.Client
+	client *providerData
 }
 
 // RunnerResourceModel describes the resource data model.
@@ -265,7 +265,7 @@ func (r *RunnerResource) Configure(_ context.Context, req resource.ConfigureRequ
 	if req.ProviderData == nil {
 		return
 	}
-	c, ok := req.ProviderData.(*client.Client)
+	c, ok := req.ProviderData.(*providerData)
 	if !ok {
 		resp.Diagnostics.AddError(
 			"Unexpected Resource Configure Type",
@@ -303,6 +303,10 @@ func (r *RunnerResource) Create(ctx context.Context, req resource.CreateRequest,
 	if resp.Diagnostics.HasError() {
 		return
 	}
+	inProject := r.client.createProjectID(ctx, plan.Project, &resp.Diagnostics)
+	if resp.Diagnostics.HasError() {
+		return
+	}
 
 	createReq := client.CreateRunnerRequest{
 		GitHubScope:             plan.GitHubScope.ValueString(),
@@ -321,7 +325,7 @@ func (r *RunnerResource) Create(ctx context.Context, req resource.CreateRequest,
 		createReq.MaxRunners = &v
 	}
 
-	runner, err := r.client.CreateRunner(ctx, plan.Project.ValueString(), createReq)
+	runner, err := r.client.CreateRunner(ctx, inProject, createReq)
 	if err != nil {
 		resp.Diagnostics.AddError("Error creating runner", err.Error())
 		return

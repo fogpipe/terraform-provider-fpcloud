@@ -23,6 +23,7 @@ type FogpipeProvider struct {
 type FogpipeProviderModel struct {
 	APIKey types.String `tfsdk:"api_key"`
 	APIURL types.String `tfsdk:"api_url"`
+	Org    types.String `tfsdk:"org"`
 }
 
 // New returns a function that creates a new FogpipeProvider instance.
@@ -48,6 +49,10 @@ func (p *FogpipeProvider) Schema(_ context.Context, _ provider.SchemaRequest, re
 			},
 			"api_url": schema.StringAttribute{
 				Description: "API URL for Fogpipe. Defaults to https://api.cloud.fogpipe.com. Can also be set via the FPCLOUD_API_URL environment variable, or inherited from the fpcloud CLI config.",
+				Optional:    true,
+			},
+			"org": schema.StringAttribute{
+				Description: "The organization a project named by its name alone is looked up in: its short id, id or name. A project's name is unique only within its organization, so `project = \"web\"` means the project called web in this one. Defaults to the organization of the credential. A project can also be named as `<org>/<project>`, or by its id, whatever this says.",
 				Optional:    true,
 			},
 		},
@@ -114,8 +119,12 @@ func (p *FogpipeProvider) Configure(ctx context.Context, req provider.ConfigureR
 	if apiKey == "" {
 		c = client.NewWithPodIdentity(apiURL, identityTokenFile)
 	}
-	resp.DataSourceData = c
-	resp.ResourceData = c
+	data := &providerData{Client: c}
+	if !config.Org.IsNull() && !config.Org.IsUnknown() {
+		data.org = config.Org.ValueString()
+	}
+	resp.DataSourceData = data
+	resp.ResourceData = data
 }
 
 func (p *FogpipeProvider) Resources(_ context.Context) []func() resource.Resource {

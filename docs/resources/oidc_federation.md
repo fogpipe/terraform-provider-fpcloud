@@ -35,7 +35,7 @@ resource "fpcloud_oidc_federation" "ci" {
 
 - `audience` (String) Audience the OIDC token must carry (an fpcloud-controlled value). Defaults to "fpcloud".
 - `issuer` (String) OIDC issuer URL. Defaults to GitHub Actions.
-- `token_ttl_seconds` (Number) Lifetime of minted tokens, in seconds. Defaults to 900.
+- `token_ttl_seconds` (Number) Lifetime of minted tokens, in seconds, from 1 to 43200 (12 hours). Defaults to 900.
 
 ### Read-Only
 

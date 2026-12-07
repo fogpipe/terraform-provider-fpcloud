@@ -109,7 +109,7 @@ func (r *OIDCFederationResource) Schema(_ context.Context, _ resource.SchemaRequ
 				PlanModifiers: replaceStr,
 			},
 			"token_ttl_seconds": schema.Int64Attribute{
-				Description: "Lifetime of minted tokens, in seconds. Defaults to 900.",
+				Description: "Lifetime of minted tokens, in seconds, from 1 to 43200 (12 hours). Defaults to 900.",
 				Optional:    true,
 				Computed:    true,
 				Default:     int64default.StaticInt64(900),

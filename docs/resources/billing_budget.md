@@ -41,7 +41,7 @@ resource "fpcloud_billing_budget" "monthly" {
 
 ### Optional
 
-- `currency` (String) Currency of the amount. Defaults to EUR.
+- `currency` (String) Currency of the amount. Defaults to the currency the organization is billed in; another is refused.
 - `thresholds` (List of Number) Percentages of `amount` to alert at. Defaults to [50, 90, 100]. Values above 100 are allowed and useful — 150 is how you hear about it again once you are well past the target.
 
 ### Read-Only

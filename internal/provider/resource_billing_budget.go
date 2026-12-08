@@ -79,7 +79,7 @@ func (r *BillingBudgetResource) Schema(_ context.Context, _ resource.SchemaReque
 				Required: true,
 			},
 			"currency": schema.StringAttribute{
-				Description: "Currency of the amount. Defaults to EUR.",
+				Description: "Currency of the amount. Defaults to the currency the organization is billed in; another is refused.",
 				Optional:    true,
 				Computed:    true,
 				PlanModifiers: []planmodifier.String{

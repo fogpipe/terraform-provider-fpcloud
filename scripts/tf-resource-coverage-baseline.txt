@@ -198,6 +198,9 @@ GetInvoice
 # an invoice's statement and the usage it billed read the same closed period
 InvoiceStatement
 InvoiceUsage
+# a credit note corrects an issued invoice and is issued by the operator; its
+# document is a record of that, read the way the invoice's own is
+CreditNoteDocument
 # the card an organization pays with. Storing one sends a person through the
 # payment provider's checkout to consent to being charged, and the API takes
 # it only from a person signed in, never from an API key, which is all a

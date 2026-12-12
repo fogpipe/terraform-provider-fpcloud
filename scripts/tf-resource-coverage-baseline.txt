@@ -15,6 +15,10 @@ ListServiceAccounts
 # itself when it is built from a pod identity, so it is how the provider signs
 # in, never something it declares.
 ExchangeToken
+# A workload identity token is asked for by an app's own pod for a third party
+# (fpcloud app identity-token, pkg/client in the app); the provider declares
+# the audiences on fpcloud_app and never holds a pod's token to ask with.
+RequestIdentityToken
 # The role catalogue is the platform's, read by people (`fpcloud iam roles`,
 # the console's grant drawer) to see what a role carries; a binding's `role`
 # is a string the API validates against it on apply, so Terraform declares

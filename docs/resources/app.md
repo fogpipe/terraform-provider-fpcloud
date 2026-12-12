@@ -197,6 +197,7 @@ resource "fpcloud_iam_binding" "reporter_reads_stripe" {
 - `display_name` (String) Human-readable display name (mutable cosmetic label). Defaults to the name.
 - `env` (Map of String) Environment variables (plaintext). Set as part of the create, so a release command on a new app reads them on its first run.
 - `firewall` (String) The fpcloud_firewall attached to the app, by name or id, from the same project. It records the reference as written: another spelling of the attached firewall attaches nothing. It applies to every host the edge serves for the app, custom domains included, and to nothing that does not cross the edge: calls from other apps inside the platform are not filtered. Setting, changing or removing it waits until the edge enforces the result. An app created with it set is created with the firewall attached, so it is never served without it; added to an app that exists, the app stays open until the edge has taken it. Leave it out for no firewall.
+- `identity_audiences` (List of String) The parties the app's pods may ask a workload identity token for, exactly as each names itself (for the Claude API, https://api.anthropic.com). At most five. Empty or left out, no token is minted for any party. Read back from the API, so a change made outside Terraform shows as drift.
 - `ingress` (String) Ingress setting: 'all' for public access, 'internal' for project-only (default)
 - `max_scale` (Number) Most instances the app grows to, at most 10. Defaults to 1, a fixed size of one.
 - `memory_limit` (String) Memory limit (e.g. 512Mi). Defaults to 512Mi.
@@ -218,6 +219,7 @@ resource "fpcloud_iam_binding" "reporter_reads_stripe" {
 - `created_at` (String) Timestamp when the app was created.
 - `firewall_id` (String) The id of the firewall `firewall` names, null when none is attached. This is what a plan compares: a firewall is attached when it changes, never when `firewall` is merely spelled differently.
 - `id` (String) App ID.
+- `identity_subject` (String) The subject of every workload identity token the app's pods are minted, as a third party that trusts the platform's workload issuer should match it exactly. Made of ids that never change, so it survives a rename of the app, its project or its organization.
 - `identity_token_file` (String) Where each of the app's pods finds the token proving it is that service account, named in the pod by FPCLOUD_IDENTITY_TOKEN_FILE. The Fogpipe API exchanges it for a short-lived credential; the Go client and fpcloud do so on their own.
 - `project_id` (String) The project's id. This is what a plan compares: the app is replaced when it changes, never when `project` is merely spelled differently.
 - `service_account` (String) The app's own identity: the email of the service account created with the app and deleted with it. Grant it roles and resource access with fpcloud_iam_binding; it holds nothing until granted.

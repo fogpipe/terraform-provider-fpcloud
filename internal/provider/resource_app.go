@@ -56,6 +56,8 @@ type AppResourceModel struct {
 	Type              types.String `tfsdk:"type"`
 	ServiceAccount    types.String `tfsdk:"service_account"`
 	IdentityTokenFile types.String `tfsdk:"identity_token_file"`
+	IdentitySubject   types.String `tfsdk:"identity_subject"`
+	IdentityAudiences types.List   `tfsdk:"identity_audiences"`
 	Env               types.Map    `tfsdk:"env"`
 	SecretEnv         types.Map    `tfsdk:"secret_env"`
 	MinScale          types.Int64  `tfsdk:"min_scale"`
@@ -317,6 +319,18 @@ func (r *AppResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
+			"identity_subject": schema.StringAttribute{
+				Computed:    true,
+				Description: "The subject of every workload identity token the app's pods are minted, as a third party that trusts the platform's workload issuer should match it exactly. Made of ids that never change, so it survives a rename of the app, its project or its organization.",
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+				},
+			},
+			"identity_audiences": schema.ListAttribute{
+				Description: "The parties the app's pods may ask a workload identity token for, exactly as each names itself (for the Claude API, https://api.anthropic.com). At most five. Empty or left out, no token is minted for any party. Read back from the API, so a change made outside Terraform shows as drift.",
+				Optional:    true,
+				ElementType: types.StringType,
+			},
 			"env": schema.MapAttribute{
 				Optional:    true,
 				ElementType: types.StringType,
@@ -574,6 +588,10 @@ func (r *AppResource) Create(ctx context.Context, req resource.CreateRequest, re
 	// Read what the plan asks for first: recording the app overwrites the
 	// attribute with what the create answered.
 	firewall := plan.Firewall.ValueString()
+	var audiences []string
+	if !plan.IdentityAudiences.IsNull() && !plan.IdentityAudiences.IsUnknown() {
+		resp.Diagnostics.Append(plan.IdentityAudiences.ElementsAs(ctx, &audiences, false)...)
+	}
 	// The firewall rode on the create, so the app is never served without
 	// it. What that warned about is on the create's answer alone; whether the
 	// edge enforces the firewall is read once the rollout has given it routes
@@ -585,6 +603,20 @@ func (r *AppResource) Create(ctx context.Context, req resource.CreateRequest, re
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
+	}
+	if len(audiences) > 0 {
+		declared, err := r.client.UpdateAppIdentityAudiences(ctx, app.ID, audiences)
+		if err != nil {
+			resp.Diagnostics.AddError("Error setting app identity audiences", err.Error())
+			return
+		}
+		app.IdentityAudiences = declared.IdentityAudiences
+		plan.IdentityAudiences, _ = types.ListValueFrom(ctx, types.StringType, declared.IdentityAudiences)
+		r.setModelFromApp(&plan, app, &resp.Diagnostics)
+		resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
+		if resp.Diagnostics.HasError() {
+			return
+		}
 	}
 
 	if err := awaitDeployment(ctx, r.client.Client, app, plan.WaitForRollout.ValueBool()); err != nil {
@@ -862,6 +894,18 @@ func (r *AppResource) converge(ctx context.Context, plan, state *AppResourceMode
 		}
 		if _, err := r.client.SetAppVolumeMounts(ctx, appID, mounts); err != nil {
 			diags.AddError("Error updating app volume mounts", err.Error())
+			return nil
+		}
+	}
+
+	if !plan.IdentityAudiences.IsUnknown() && !plan.IdentityAudiences.Equal(state.IdentityAudiences) {
+		var audiences []string
+		diags.Append(plan.IdentityAudiences.ElementsAs(ctx, &audiences, false)...)
+		if diags.HasError() {
+			return nil
+		}
+		if _, err := r.client.UpdateAppIdentityAudiences(ctx, appID, audiences); err != nil {
+			diags.AddError("Error updating app identity audiences", err.Error())
 			return nil
 		}
 	}
@@ -1402,6 +1446,8 @@ func (r *AppResource) setModelFromApp(model *AppResourceModel, app *client.App, 
 	// Note: env and secret maps are preserved from the plan/state — not returned by API.
 	model.ServiceAccount = types.StringValue(app.ServiceAccount)
 	model.IdentityTokenFile = types.StringValue(app.IdentityTokenFile)
+	model.IdentitySubject = types.StringValue(app.IdentitySubject)
+	model.IdentityAudiences = stringListFromAPI(model.IdentityAudiences, app.IdentityAudiences)
 }
 
 // stringListFromAPI reads a string list the API echoed. The API's "none" is an

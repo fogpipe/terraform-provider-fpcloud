@@ -3,6 +3,7 @@ package provider_test
 import (
 	"fmt"
 	"os"
+	"regexp"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -51,6 +52,33 @@ resource "fpcloud_app" "test" {
 					resource.TestCheckResourceAttrSet("fpcloud_app.test", "url"),
 					resource.TestCheckResourceAttrSet("fpcloud_app.test", "created_at"),
 					resource.TestCheckResourceAttrSet("fpcloud_app.test", "updated_at"),
+					resource.TestMatchResourceAttr("fpcloud_app.test", "identity_subject",
+						regexp.MustCompile(`^fpcloud:org:[0-9a-f-]{36}:project:[0-9a-f-]{36}:app:[0-9a-f-]{36}$`)),
+					resource.TestCheckNoResourceAttr("fpcloud_app.test", "identity_audiences"),
+				),
+			},
+			{
+				Config: fmt.Sprintf(`
+resource "fpcloud_project" "test" {
+  name = %[1]q
+}
+
+resource "fpcloud_app" "test" {
+  project            = fpcloud_project.test.id
+  name               = %[2]q
+  image              = "nginxinc/nginx-unprivileged:latest"
+  port               = 8080
+  ingress            = "all"
+  min_scale          = 1
+  max_scale          = 5
+  cpu_limit          = "250m"
+  memory_limit       = "256Mi"
+  identity_audiences = ["https://api.anthropic.com"]
+}
+`, projName, appName),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestCheckResourceAttr("fpcloud_app.test", "identity_audiences.#", "1"),
+					resource.TestCheckResourceAttr("fpcloud_app.test", "identity_audiences.0", "https://api.anthropic.com"),
 				),
 			},
 			// Import

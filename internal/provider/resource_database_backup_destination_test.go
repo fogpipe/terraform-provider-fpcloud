@@ -2,6 +2,7 @@ package provider_test
 
 import (
 	"fmt"
+	"regexp"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
@@ -39,6 +40,31 @@ resource "fpcloud_database_backup_destination" "test" {
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttrSet("fpcloud_database_backup_destination.test", "id"),
 					resource.TestCheckResourceAttr("fpcloud_database_backup_destination.test", "enabled", "true"),
+					resource.TestCheckResourceAttr("fpcloud_database_backup_destination.test", "subject", ""),
+				),
+			},
+			{
+				Config: fmt.Sprintf(`
+resource "fpcloud_project" "test" {
+  name = %q
+}
+
+resource "fpcloud_database" "test" {
+  project    = fpcloud_project.test.id
+  name       = "backupdb"
+}
+
+resource "fpcloud_database_backup_destination" "test" {
+  database_id   = fpcloud_database.test.id
+  provider_type = "aws"
+  bucket        = "tfa-backups"
+  region        = "eu-north-1"
+  role_arn      = "arn:aws:iam::123456789012:role/tfa-backup"
+}
+`, proj),
+				Check: resource.ComposeAggregateTestCheckFunc(
+					resource.TestMatchResourceAttr("fpcloud_database_backup_destination.test", "subject",
+						regexp.MustCompile(`^backup:[^/]+/[0-9a-f-]{36}/[0-9a-f-]{36}$`)),
 				),
 			},
 			{

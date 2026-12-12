@@ -51,6 +51,7 @@ type DatabaseBackupDestinationResourceModel struct {
 	Enabled         types.Bool   `tfsdk:"enabled"`
 	LastRunAt       types.String `tfsdk:"last_run_at"`
 	LastRunStatus   types.String `tfsdk:"last_run_status"`
+	Subject         types.String `tfsdk:"subject"`
 	// What the platform proved about the dumps, beside what it uploaded
 	// (ADR-160, fogpipe/cloud-workspace#775).
 	LastRestoredAt       types.String `tfsdk:"last_restored_at"`
@@ -152,6 +153,10 @@ func (r *DatabaseBackupDestinationResource) Schema(_ context.Context, _ resource
 			},
 			"last_run_status": schema.StringAttribute{
 				Description: "Status of the last backup run.",
+				Computed:    true,
+			},
+			"subject": schema.StringAttribute{
+				Description: "The OIDC subject the database's backup token carries, for `aws` and `gcp`: the value to pin the AWS role trust policy or GCP workload identity binding to. Empty for `s3`, which presents no token.",
 				Computed:    true,
 			},
 			"last_restored_at": schema.StringAttribute{
@@ -290,6 +295,7 @@ func mapBackupDestinationToState(dest *client.BackupDestination, state *Database
 	state.Enabled = types.BoolValue(dest.Enabled)
 	state.LastRunAt = types.StringValue(dest.LastRunAt)
 	state.LastRunStatus = types.StringValue(dest.LastRunStatus)
+	state.Subject = types.StringValue(dest.Subject)
 	state.LastRestoredAt, state.LastRestoreAttemptAt, state.LastRestoreError = types.StringValue(""), types.StringValue(""), types.StringValue("")
 	if r := dest.Restore; r != nil {
 		state.LastRestoredAt = types.StringValue(r.LastRestoredAt)

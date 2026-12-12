@@ -68,6 +68,7 @@ resource "fpcloud_database_backup_destination" "aws" {
 - `last_restored_at` (String) When the platform's restore drill last restored this destination's latest scheduled dump into a scratch copy and answered a query from it — what was proved, beside what was uploaded. Empty until the first successful drill; always empty for an on-demand destination, which is not drilled.
 - `last_run_at` (String) Timestamp of the last backup run.
 - `last_run_status` (String) Status of the last backup run.
+- `subject` (String) The OIDC subject the database's backup token carries, for `aws` and `gcp`: the value to pin the AWS role trust policy or GCP workload identity binding to. Empty for `s3`, which presents no token.
 
 ## Import
 

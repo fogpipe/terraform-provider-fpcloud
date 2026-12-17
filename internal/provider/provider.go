@@ -119,6 +119,7 @@ func (p *FogpipeProvider) Configure(ctx context.Context, req provider.ConfigureR
 	if apiKey == "" {
 		c = client.NewWithPodIdentity(apiURL, identityTokenFile)
 	}
+	c.Product = "terraform-provider-fpcloud/" + p.version
 	data := &providerData{Client: c}
 	if !config.Org.IsNull() && !config.Org.IsUnknown() {
 		data.org = config.Org.ValueString()

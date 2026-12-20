@@ -30,6 +30,10 @@ ListRoles
 # in two resources' state.
 ListOrgMembers
 RemoveOrgMember
+# How a person signs in is theirs, and removing a method is refused unless they
+# signed in again within the last minutes. A configuration runs with a key and
+# has no person to do that.
+RemoveSignInMethod
 # --- one-shot operations and cross-project reads (fogpipe/cloud-workspace#306
 #     bumped the client and surfaced these; each is a reviewed exclusion) -----
 # The database tunnel's connection details (ADR-045, ADR-154): a credential

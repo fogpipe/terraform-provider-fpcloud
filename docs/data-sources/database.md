@@ -26,7 +26,6 @@ Use this data source to read a Fogpipe managed database by ID.
 - `display_name` (String) The human-readable display name.
 - `engine` (String) The database engine (e.g. postgres).
 - `host` (String) Cluster-internal hostname of the database's primary. Not reachable from outside the cluster.
-- `instances` (Number) Number of Postgres instances (1 = single, >1 = HA replicas).
 - `memory` (String) Memory request/limit the database runs under (e.g. "2Gi").
 - `name` (String) The database name.
 - `pool_host` (String) Cluster-internal hostname of the database's pooler, PgBouncer in front of the primary, an address of the database's own, on the same `port` and with the same credential. Empty while the pooler is off.

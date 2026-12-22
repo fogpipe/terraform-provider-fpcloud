@@ -28,7 +28,6 @@ type DatabaseDataSourceModel struct {
 	CPU         types.String `tfsdk:"cpu"`
 	Memory      types.String `tfsdk:"memory"`
 	Storage     types.String `tfsdk:"storage"`
-	Instances   types.Int64  `tfsdk:"instances"`
 	Host        types.String `tfsdk:"host"`
 	ReadHost    types.String `tfsdk:"read_host"`
 	PoolHost    types.String `tfsdk:"pool_host"`
@@ -91,10 +90,6 @@ func (d *DatabaseDataSource) Schema(_ context.Context, _ datasource.SchemaReques
 			},
 			"storage": schema.StringAttribute{
 				Description: "Persistent volume size the database runs under (e.g. \"10Gi\").",
-				Computed:    true,
-			},
-			"instances": schema.Int64Attribute{
-				Description: "Number of Postgres instances (1 = single, >1 = HA replicas).",
 				Computed:    true,
 			},
 			"host": schema.StringAttribute{
@@ -166,7 +161,6 @@ func (d *DatabaseDataSource) Read(ctx context.Context, req datasource.ReadReques
 	data.CPU = types.StringValue(db.CPU)
 	data.Memory = types.StringValue(db.Memory)
 	data.Storage = types.StringValue(db.Storage)
-	data.Instances = types.Int64Value(db.Instances)
 	// These are on the API response and always were; they used to be hardcoded
 	// empty here, with a comment asserting the API did not expose them.
 	data.Host = types.StringValue(db.Host)

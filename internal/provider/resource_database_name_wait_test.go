@@ -69,7 +69,7 @@ func TestDatabase_CreateWaitsForANameStillBeingTornDown(t *testing.T) {
 	stub := &databaseStub{refusals: 2, database: client.Database{
 		ID: "db-1", ProjectID: "proj-1", Name: "maindb", DisplayName: "maindb",
 		Engine: "postgres", Version: "18", Status: "running", Host: "shop-maindb-rw", Port: 5432,
-		CPU: "250m", Memory: "512Mi", Storage: "10Gi", Instances: 2,
+		CPU: "250m", Memory: "512Mi", Storage: "10Gi",
 		CreatedAt: stamp, UpdatedAt: stamp,
 	}}
 	srv := newNamedProjectServer(http.HandlerFunc(stub.serve))

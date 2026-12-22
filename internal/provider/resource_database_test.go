@@ -27,18 +27,10 @@ func TestDatabaseResourceSchemaMutableAttrs(t *testing.T) {
 		}
 	}
 
-	// instances is reported and never set (ADR-136). A client-side default is
-	// what would plan a replica away on the next apply, so the attribute must
-	// carry neither a default nor a way to configure one.
-	inst, ok := attrs["instances"].(schema.Int64Attribute)
-	if !ok {
-		t.Fatalf("instances attribute missing or not an Int64Attribute")
-	}
-	if inst.Optional || inst.Required {
-		t.Errorf("instances must be computed-only, but is configurable")
-	}
-	if inst.Default != nil {
-		t.Errorf("instances must carry no client-side default")
+	// A database is sold as one copy with its replica included, so no
+	// attribute says how many instances run.
+	if _, ok := attrs["instances"]; ok {
+		t.Errorf("fpcloud_database must not carry instances")
 	}
 
 	v, ok := attrs["version"].(schema.StringAttribute)

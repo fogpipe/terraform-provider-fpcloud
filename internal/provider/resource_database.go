@@ -54,7 +54,6 @@ type DatabaseResourceModel struct {
 	CPU         types.String `tfsdk:"cpu"`
 	Memory      types.String `tfsdk:"memory"`
 	Storage     types.String `tfsdk:"storage"`
-	Instances   types.Int64  `tfsdk:"instances"`
 	Pooler      types.Bool   `tfsdk:"pooler"`
 	Extensions  types.Set    `tfsdk:"extensions"`
 	Status      types.String `tfsdk:"status"`
@@ -162,13 +161,6 @@ func (r *DatabaseResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 				Optional: true,
 				Computed: true,
 				Default:  stringdefault.StaticString("10Gi"),
-			},
-			"instances": schema.Int64Attribute{
-				Description: "Number of Postgres instances the platform runs this database as. " +
-					"Read-only: replication across nodes is what the platform promises, not a size " +
-					"the tenant buys (ADR-136). A client-side default here is what would delete a " +
-					"replica on the next apply.",
-				Computed: true,
 			},
 			"pooler": schema.BoolAttribute{
 				Description: "Whether a PgBouncer connection pooler is provisioned. It is reached at an address of its own, which `fpcloud db get` shows as the pool address; never build it from `host`. Mutable in place.",
@@ -561,9 +553,6 @@ func mapDatabaseToState(db *client.Database, state *DatabaseResourceModel) {
 	}
 	if db.Storage != "" {
 		state.Storage = types.StringValue(db.Storage)
-	}
-	if db.Instances > 0 {
-		state.Instances = types.Int64Value(db.Instances)
 	}
 
 	// Read the address straight off the API response. This used to parse a

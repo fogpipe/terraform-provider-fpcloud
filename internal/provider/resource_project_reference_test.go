@@ -133,7 +133,7 @@ func (f *fakeReferenceAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewDecoder(r.Body).Decode(&req)
 		db := &client.Database{ID: next("db"), ProjectID: scopeID, Name: req.Name, DisplayName: req.Name,
 			Engine: "postgres", Version: "18", Status: "running", Host: req.Name + "-rw", Port: 5432,
-			CPU: "250m", Memory: "512Mi", Storage: "10Gi", Instances: 2, CreatedAt: stamp, UpdatedAt: stamp}
+			CPU: "250m", Memory: "512Mi", Storage: "10Gi", CreatedAt: stamp, UpdatedAt: stamp}
 		f.databases[db.ID] = db
 		answer(http.StatusCreated, db)
 	case scope == "project" && r.Method == http.MethodGet && r.URL.Path == "/apps":

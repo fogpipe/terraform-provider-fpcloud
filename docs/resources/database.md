@@ -54,7 +54,6 @@ resource "fpcloud_database" "main" {
 - `created_at` (String) The time the database was created.
 - `host` (String) Cluster-internal hostname of the database's primary. Not reachable from outside the cluster — an app in the same project references `secrets["url"]`, and `fpcloud db connect` tunnels in from a workstation.
 - `id` (String) The unique identifier of the database.
-- `instances` (Number) Number of Postgres instances the platform runs this database as. Read-only: replication across nodes is what the platform promises, not a size the tenant buys (ADR-136). A client-side default here is what would delete a replica on the next apply.
 - `pool_host` (String) Cluster-internal hostname of the database's pooler, PgBouncer in front of the primary, an address of the database's own, on the same `port` and with the same credential. Empty while `pooler` is false. It pools per transaction, so a session that needs prepared statements, LISTEN or an advisory lock connects to `host`.
 - `port` (Number) The database port.
 - `project_id` (String) The project's id. This is what a plan compares: the database is replaced when it changes, never when `project` is merely spelled differently.

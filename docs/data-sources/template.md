@@ -28,9 +28,8 @@ Use this data source to read one entry of the curated app catalog: the mirrored 
 - `database_cpu` (String) The CPU limit of each database instance the entry is created with; empty when it needs no database.
 - `database_engine` (String) The managed database engine the entry needs; empty when it needs none.
 - `database_extensions` (List of String) Curated extensions the database needs installed.
-- `database_instances` (Number) How many instances every managed database runs; 0 when the entry needs no database.
 - `database_memory` (String) The memory limit of each database instance.
-- `database_storage` (String) The volume of each database instance.
+- `database_storage` (String) The database's volume; its replica, included, has one the same size.
 - `database_version` (String) The database major the entry needs.
 - `env` (Map of String) The app's plain environment: literal values and $(NAME) references to what the platform injects for the bound database, bucket and the app's own URL.
 - `homepage` (String) The upstream project.

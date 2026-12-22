@@ -44,7 +44,6 @@ type TemplateDataSourceModel struct {
 	DatabaseCPU     types.String `tfsdk:"database_cpu"`
 	DatabaseMemory  types.String `tfsdk:"database_memory"`
 	DatabaseStorage types.String `tfsdk:"database_storage"`
-	DatabaseInst    types.Int64  `tfsdk:"database_instances"`
 	Reserved        types.Map    `tfsdk:"reserved"`
 	Bucket          types.Bool   `tfsdk:"bucket"`
 	BucketPublic    types.Bool   `tfsdk:"bucket_public_read"`
@@ -150,11 +149,7 @@ func (d *TemplateDataSource) Schema(_ context.Context, _ datasource.SchemaReques
 				Computed:    true,
 			},
 			"database_storage": schema.StringAttribute{
-				Description: "The volume of each database instance.",
-				Computed:    true,
-			},
-			"database_instances": schema.Int64Attribute{
-				Description: "How many instances every managed database runs; 0 when the entry needs no database.",
+				Description: "The database's volume; its replica, included, has one the same size.",
 				Computed:    true,
 			},
 			"reserved": schema.MapAttribute{
@@ -262,7 +257,6 @@ func (d *TemplateDataSource) Read(ctx context.Context, req datasource.ReadReques
 		data.DatabaseCPU = types.StringValue(db.CPU)
 		data.DatabaseMemory = types.StringValue(db.Memory)
 		data.DatabaseStorage = types.StringValue(db.Storage)
-		data.DatabaseInst = types.Int64Value(int64(db.Instances))
 	} else {
 		data.DatabaseEngine = types.StringValue("")
 		data.DatabaseVersion = types.StringValue("")
@@ -270,7 +264,6 @@ func (d *TemplateDataSource) Read(ctx context.Context, req datasource.ReadReques
 		data.DatabaseCPU = types.StringValue("")
 		data.DatabaseMemory = types.StringValue("")
 		data.DatabaseStorage = types.StringValue("")
-		data.DatabaseInst = types.Int64Value(0)
 	}
 	data.Reserved, _ = types.MapValueFrom(ctx, types.StringType, orEmptyMap(t.Reserved))
 	if b := t.Needs.Bucket; b != nil {

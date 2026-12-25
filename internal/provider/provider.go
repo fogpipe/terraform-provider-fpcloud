@@ -136,6 +136,7 @@ func (p *FogpipeProvider) Resources(_ context.Context) []func() resource.Resourc
 		NewInstanceResource,
 		NewInstanceBackupDestinationResource,
 		NewDatabaseSubscriptionResource,
+		NewInstanceDatabaseResource,
 		NewBucketResource,
 		NewBucketKeyResource,
 		NewBucketDomainResource,

@@ -46,6 +46,7 @@ type DatabaseSubscriptionResourceModel struct {
 	ID                types.String `tfsdk:"id"`
 	InstanceID        types.String `tfsdk:"instance_id"`
 	Name              types.String `tfsdk:"name"`
+	Database          types.String `tfsdk:"database"`
 	Publication       types.String `tfsdk:"publication"`
 	PublicationDBName types.String `tfsdk:"publication_dbname"`
 	Parameters        types.Map    `tfsdk:"parameters"`
@@ -125,6 +126,15 @@ func (r *DatabaseSubscriptionResource) Schema(_ context.Context, _ resource.Sche
 				Required:    true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
+				},
+			},
+			"database": schema.StringAttribute{
+				Description: "The database in the instance to replicate into. Optional while the instance holds one database; required once it holds several.",
+				Optional:    true,
+				Computed:    true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+					stringplanmodifier.RequiresReplaceIfConfigured(),
 				},
 			},
 			"publication": schema.StringAttribute{
@@ -269,6 +279,7 @@ func (r *DatabaseSubscriptionResource) Create(ctx context.Context, req resource.
 	}
 	sub, err := r.client.CreateDatabaseSubscription(ctx, plan.InstanceID.ValueString(), client.CreateDatabaseSubscriptionRequest{
 		Name:              plan.Name.ValueString(),
+		Database:          plan.Database.ValueString(),
 		Publication:       plan.Publication.ValueString(),
 		PublicationDBName: plan.PublicationDBName.ValueString(),
 		Host:              source.Host.ValueString(),
@@ -362,6 +373,7 @@ func mapSubscriptionToState(ctx context.Context, sub *client.DatabaseSubscriptio
 	state.ID = types.StringValue(sub.InstanceID + "/" + sub.Name)
 	state.InstanceID = types.StringValue(sub.InstanceID)
 	state.Name = types.StringValue(sub.Name)
+	state.Database = types.StringValue(sub.Database)
 	state.Publication = types.StringValue(sub.Publication)
 	state.PublicationDBName = optionalString(sub.PublicationDBName)
 	state.Applied = types.BoolValue(sub.Applied)

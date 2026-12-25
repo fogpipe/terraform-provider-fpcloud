@@ -68,6 +68,7 @@ output "replication_lag_bytes" {
 
 ### Optional
 
+- `database` (String) The database in the instance to replicate into. Optional while the instance holds one database; required once it holds several.
 - `parameters` (Map of String) CREATE SUBSCRIPTION WITH options. Allowlisted by the API: copy_data, create_slot, slot_name, binary, streaming, synchronous_commit, two_phase, disable_on_error, origin.
 - `publication_dbname` (String) The database holding the publication on the source, when it is not the one dbname names.
 

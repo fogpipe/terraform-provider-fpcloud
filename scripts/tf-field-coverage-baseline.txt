@@ -186,6 +186,7 @@ Bucket.used_by
 # and deletes with its resource — never on one Terraform manages, so a config
 # could never legitimately write it.
 Secret.owner_instance_id
+Secret.database
 Secret.owner_bucket_id
 # The app a template generated the secret for (ADR-297): set by instantiate
 # and upgrade, deleted with the app, never written by a config.

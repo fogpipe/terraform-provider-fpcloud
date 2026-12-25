@@ -40,6 +40,7 @@ RemoveSignInMethod
 # minted per call and valid for that call. There is no state to converge on.
 GetInstanceConnection
 GetReadOnlyInstanceConnection
+GetInstanceDatabaseConnection
 # A pool recycle (#145) is an operation with a lifetime, not a state. `apply`
 # has no way to say "restart now and not again", so an attribute over it would
 # either recycle on every apply or sit as permanent drift. `fpcloud runner
@@ -163,6 +164,10 @@ ListInstances
 # health it reports moves between two consecutive reads — a data source over it
 # would hand Terraform a value that never settles.
 ListDatabaseSubscriptions
+# an instance's databases: each one IS declared, by fpcloud_instance_database,
+# which reads its own with GetInstanceDatabase. Enumerating them is the same
+# "list all X" shape.
+ListInstanceDatabases
 ListBuckets
 
 # scheduled-job runs (#166) — a run is a record of something that happened, not

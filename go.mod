@@ -5,7 +5,7 @@ go 1.26.1
 toolchain go1.26.12
 
 require (
-	github.com/fogpipe/cloud-cli v0.320.1-0.20261225210230-b2a1697295c9
+	github.com/fogpipe/cloud-cli v0.321.0
 	github.com/hashicorp/terraform-plugin-framework v1.19.0
 	github.com/hashicorp/terraform-plugin-go v0.31.0
 	github.com/hashicorp/terraform-plugin-testing v1.15.0

@@ -93,7 +93,7 @@ func TestReferenceByNameOrIDHasAnIDPartner(t *testing.T) {
 		"fpcloud_app.firewall", "fpcloud_app.project",
 		"fpcloud_billing_budget.org",
 		"fpcloud_bucket.firewall", "fpcloud_bucket.project",
-		"fpcloud_database.project",
+		"fpcloud_instance.project",
 		"fpcloud_firewall.project",
 		"fpcloud_iam_binding.org", "fpcloud_iam_binding.project",
 		"fpcloud_job.app", "fpcloud_job.project",

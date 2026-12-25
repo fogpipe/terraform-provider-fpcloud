@@ -70,7 +70,7 @@ resource "fpcloud_job" "nightly_cleanup" {
 - `retain_succeeded_seconds` (Number) How long a completed run is kept, in seconds (default 604800 = 7 days). 0 removes the age limit, leaving `keep_runs` the only bound.
 - `suspended` (Boolean) Pause the schedule. A suspended job keeps its history and can still be triggered manually.
 - `timeout_seconds` (Number) Seconds a single run may take before it is killed and counted as failed (default 300, max 43200).
-- `timezone` (String) tz database name the schedule is read in, e.g. "Europe/Stockholm". Defaults to UTC — set it for wall-clock schedules that must survive daylight saving.
+- `timezone` (String) tz instance name the schedule is read in, e.g. "Europe/Stockholm". Defaults to UTC — set it for wall-clock schedules that must survive daylight saving.
 
 ### Read-Only
 

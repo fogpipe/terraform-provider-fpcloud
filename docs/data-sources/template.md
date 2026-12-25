@@ -3,12 +3,12 @@
 page_title: "fpcloud_template Data Source - fpcloud"
 subcategory: ""
 description: |-
-  Use this data source to read one entry of the curated app catalog: the mirrored image, the environment it needs, the inputs it asks for and what it creates beside the app. Declare a fpcloud_database, a fpcloud_bucket and a fpcloud_app from it; the console and fpcloud template deploy do the same expansion in one step.
+  Use this data source to read one entry of the curated app catalog: the mirrored image, the environment it needs, the inputs it asks for and what it creates beside the app. Declare a fpcloud_instance, a fpcloud_bucket and a fpcloud_app from it; the console and fpcloud template deploy do the same expansion in one step.
 ---
 
 # fpcloud_template (Data Source)
 
-Use this data source to read one entry of the curated app catalog: the mirrored image, the environment it needs, the inputs it asks for and what it creates beside the app. Declare a fpcloud_database, a fpcloud_bucket and a fpcloud_app from it; the console and `fpcloud template deploy` do the same expansion in one step.
+Use this data source to read one entry of the curated app catalog: the mirrored image, the environment it needs, the inputs it asks for and what it creates beside the app. Declare a fpcloud_instance, a fpcloud_bucket and a fpcloud_app from it; the console and `fpcloud template deploy` do the same expansion in one step.
 
 
 
@@ -25,15 +25,15 @@ Use this data source to read one entry of the curated app catalog: the mirrored 
 - `bucket_public_read` (Boolean) Whether that bucket is created world-readable.
 - `command` (List of String) The entrypoint override the entry needs, if any.
 - `cpu` (String) The recommended CPU limit.
-- `database_cpu` (String) The CPU limit of each database instance the entry is created with; empty when it needs no database.
-- `database_engine` (String) The managed database engine the entry needs; empty when it needs none.
-- `database_memory` (String) The memory limit of each database instance.
-- `database_storage` (String) The database's volume; its replica, included, has one the same size.
-- `database_version` (String) The database major the entry needs.
-- `env` (Map of String) The app's plain environment: literal values and $(NAME) references to what the platform injects for the bound database, bucket and the app's own URL.
+- `env` (Map of String) The app's plain environment: literal values and $(NAME) references to what the platform injects for the bound instance, bucket and the app's own URL.
 - `homepage` (String) The upstream project.
 - `image` (String) The mirrored image reference an app is created with.
 - `inputs` (Attributes List) What a person supplies: each lands in the app's environment (or secrets, for type secret) under key. (see [below for nested schema](#nestedatt--inputs))
+- `instance_cpu` (String) The CPU limit of each instance instance the entry is created with; empty when it needs no instance.
+- `instance_engine` (String) The managed instance engine the entry needs; empty when it needs none.
+- `instance_memory` (String) The memory limit of each instance instance.
+- `instance_storage` (String) The instance's volume; its replica, included, has one the same size.
+- `instance_version` (String) The instance major the entry needs.
 - `licence` (String) The upstream licence.
 - `memory` (String) The recommended memory limit.
 - `notes` (String) What a person does after the deploy: the first sign-in, a setting the app only takes in its own UI.

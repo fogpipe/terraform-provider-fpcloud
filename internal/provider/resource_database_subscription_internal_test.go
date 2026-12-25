@@ -60,12 +60,12 @@ func TestDatabaseSubscriptionPasswordIsSensitive(t *testing.T) {
 func TestMapSubscriptionToStateSpellsAnUnreadNumber(t *testing.T) {
 	var state DatabaseSubscriptionResourceModel
 	diags := mapSubscriptionToState(context.Background(), &client.DatabaseSubscription{
-		DatabaseID: "db-1", Name: "migrate", Publication: "everything",
+		InstanceID: "db-1", Name: "migrate", Publication: "everything",
 		Source:  client.DatabaseSubscriptionSource{Host: "db.example.com", Port: 5432, User: "postgres", DBName: "postgres", SSLMode: "require"},
 		Applied: true,
 		Health: client.DatabaseSubscriptionHealth{
 			State:      client.SubscriptionUnknown,
-			Unreadable: "the database could not be asked",
+			Unreadable: "the instance could not be asked",
 		},
 	}, types.StringValue("kept"), &state)
 	if diags.HasError() {
@@ -77,7 +77,7 @@ func TestMapSubscriptionToStateSpellsAnUnreadNumber(t *testing.T) {
 	eq(t, health["apply_errors"].(types.Int64), types.Int64Value(-1), "apply_errors")
 	eq(t, health["sync_errors"].(types.Int64), types.Int64Value(-1), "sync_errors")
 	eq(t, health["state"].(types.String), types.StringValue("unknown"), "state")
-	eq(t, health["unreadable"].(types.String), types.StringValue("the database could not be asked"), "unreadable")
+	eq(t, health["unreadable"].(types.String), types.StringValue("the instance could not be asked"), "unreadable")
 
 	// `applied` is beside health, never inside it: the operand says the
 	// statement ran, and that stays true of a subscription nobody can reach.
@@ -92,7 +92,7 @@ func TestMapSubscriptionToStateCarriesTheNumbersItHas(t *testing.T) {
 	at := time.Date(2026, 9, 8, 10, 0, 0, 0, time.UTC)
 	var state DatabaseSubscriptionResourceModel
 	diags := mapSubscriptionToState(context.Background(), &client.DatabaseSubscription{
-		DatabaseID: "db-1", Name: "migrate",
+		InstanceID: "db-1", Name: "migrate",
 		Source: client.DatabaseSubscriptionSource{Host: "db.example.com", Port: 6432},
 		Health: client.DatabaseSubscriptionHealth{
 			State: client.SubscriptionReplicating, ApplyLagBytes: &lag,

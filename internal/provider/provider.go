@@ -133,8 +133,8 @@ func (p *FogpipeProvider) Resources(_ context.Context) []func() resource.Resourc
 		NewProjectResource,
 		NewOIDCFederationResource,
 		NewAppResource,
-		NewDatabaseResource,
-		NewDatabaseBackupDestinationResource,
+		NewInstanceResource,
+		NewInstanceBackupDestinationResource,
 		NewDatabaseSubscriptionResource,
 		NewBucketResource,
 		NewBucketKeyResource,
@@ -161,7 +161,7 @@ func (p *FogpipeProvider) DataSources(_ context.Context) []func() datasource.Dat
 		NewOrgDataSource,
 		NewProjectDataSource,
 		NewAppDataSource,
-		NewDatabaseDataSource,
+		NewInstanceDataSource,
 		NewTemplateDataSource,
 	}
 }

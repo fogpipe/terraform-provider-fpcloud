@@ -73,9 +73,9 @@ func (r *IAMBindingResource) Metadata(_ context.Context, req resource.MetadataRe
 
 func (r *IAMBindingResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Version: 2,
+		Version: 3,
 		Description: "Manages an IAM binding: a member holding a role on a Fogpipe organization or project, " +
-			"or, with `resource`, handed an app, database, bucket or secret in it (`app.deployer`, `database.user`, `bucket.reader` or `bucket.user`, `secret.reader` or `secret.writer`). " +
+			"or, with `resource`, handed an app, instance, bucket or secret in it (`app.deployer`, `instance.user`, `bucket.reader` or `bucket.user`, `secret.reader` or `secret.writer`). " +
 			"Billing is two roles on the organization, `billing.viewer` and `billing.admin`, which an owner holds by inclusion. " +
 			"A member may hold several roles on one target; each is its own binding. " +
 			"A binding to `user:<email>` is the person's invitation. " +
@@ -120,8 +120,8 @@ func (r *IAMBindingResource) Schema(_ context.Context, _ resource.SchemaRequest,
 			},
 			"resource": schema.StringAttribute{
 				Description: "A resource in the scope handed to the member instead of a role on the scope, as `<kind>/<id>`: " +
-					"`app/<id>`, `database/<id>`, `bucket/<id>` or `secret/<id>` of the project, or `secret/<id>` for an organization's own secret. " +
-					"The role is then one held on that kind, which `fpcloud iam roles` lists: `app.deployer` on an app, `database.user` on a database, `bucket.reader`, `bucket.user` or `bucket.publisher` on a bucket, `secret.reader` or `secret.writer` on a secret. Handing a resource over needs `iam.set` on it " +
+					"`app/<id>`, `instance/<id>`, `bucket/<id>` or `secret/<id>` of the project, or `secret/<id>` for an organization's own secret. " +
+					"The role is then one held on that kind, which `fpcloud iam roles` lists: `app.deployer` on an app, `instance.user` on an instance, `bucket.reader`, `bucket.user` or `bucket.publisher` on a bucket, `secret.reader` or `secret.writer` on a secret. Handing a resource over needs `iam.set` on it " +
 					"and everything the role carries, so an owner does it.",
 				Optional: true,
 				PlanModifiers: []planmodifier.String{
@@ -366,10 +366,12 @@ func (r *IAMBindingResource) UpgradeState(context.Context) map[int64]resource.St
 	v1 := []func(map[string]json.RawMessage) error{
 		moveReference("project_id", projectReference),
 		moveReference("org_id", orgReference),
+		upgradeIAMBindingStateV2,
 	}
 	return map[int64]resource.StateUpgrader{
 		0: rawStateUpgrader(r, "IAM binding", append([]func(map[string]json.RawMessage) error{upgradeIAMBindingStateV0}, v1...)...),
 		1: rawStateUpgrader(r, "IAM binding", v1...),
+		2: rawStateUpgrader(r, "IAM binding", upgradeIAMBindingStateV2),
 	}
 }
 
@@ -467,4 +469,19 @@ func (r *IAMBindingResource) MoveState(_ context.Context) []resource.StateMover 
 			resp.Diagnostics.Append(resp.TargetState.Set(ctx, target)...)
 		},
 	}}
+}
+
+func upgradeIAMBindingStateV2(raw map[string]json.RawMessage) error {
+	var target string
+	if v, ok := raw["resource"]; ok {
+		_ = json.Unmarshal(v, &target)
+	}
+	if id, ok := strings.CutPrefix(target, "database/"); ok {
+		moved, err := json.Marshal("instance/" + id)
+		if err != nil {
+			return err
+		}
+		raw["resource"] = moved
+	}
+	return nil
 }

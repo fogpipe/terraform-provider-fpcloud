@@ -25,7 +25,7 @@ resource "fpcloud_runner" "ci" {
 }
 
 # Sized from the menu (small, medium, large), running more jobs at once, able
-# to build container images and with a database beside every job.
+# to build container images and with an instance beside every job.
 #
 # `builder` runs a rootless BuildKit alongside each job and sets BUILDKIT_HOST —
 # there is no Docker daemon in a runner, and Docker-in-Docker is not available.
@@ -101,7 +101,7 @@ resource "fpcloud_runner" "one_repo" {
 - `github_token` (String, Sensitive) A personal access token, with `credential = "token"`. Write-only — never returned by the API. It carries a person's full access and dies with their account.
 - `max_runners` (Number) Jobs the runner runs at once; further jobs queue on GitHub. Defaults to 2. Every one of them is reserved against your organization's ceiling whether or not a job is running, so this is a budget rather than a throughput dial.
 - `runner_group` (String) GitHub runner group the runner joins. Defaults to `Default`.
-- `services` (Attributes List) Containers to run beside every job, reachable on `127.0.0.1` from your steps. This is how a workflow gets a database or a cache here: a job's own `services:` block does not work, because GitHub serves one by running the job inside a container and there is no container mode on these runners. Declared on the runner, they also coexist with `builder`, which a container mode would not. The set is replaced whole, and every service counts towards your organization's ceiling for as long as a job is running. (see [below for nested schema](#nestedatt--services))
+- `services` (Attributes List) Containers to run beside every job, reachable on `127.0.0.1` from your steps. This is how a workflow gets an instance or a cache here: a job's own `services:` block does not work, because GitHub serves one by running the job inside a container and there is no container mode on these runners. Declared on the runner, they also coexist with `builder`, which a container mode would not. The set is replaced whole, and every service counts towards your organization's ceiling for as long as a job is running. (see [below for nested schema](#nestedatt--services))
 - `size` (String) What one job gets — the container your workflow's steps execute in — from a fixed menu: `small` (1 CPU, 2Gi), `medium` (2 CPU, 4Gi) or `large` (4 CPU, 8Gi). Defaults to `medium`. A job that exceeds its memory is killed rather than slowed, and GitHub can take several minutes to notice, so a run that stalls with no output and ends as cancelled is usually this. A builder, if you ask for one, is sized separately and adds to what a job costs.
 
 ### Read-Only
@@ -134,7 +134,7 @@ Required:
 
 Optional:
 
-- `cpu` (String) CPU size for this container, e.g. "500m". Defaults to the platform's own, which is not the runner's size — a database beside a job has nothing to do with how big the job is.
+- `cpu` (String) CPU size for this container, e.g. "500m". Defaults to the platform's own, which is not the runner's size — an instance beside a job has nothing to do with how big the job is.
 - `env` (Map of String) Environment for the container. NOT a secret store: it is stored and read back as written, and it configures a container that lives for one job and is reachable from nothing but that job's own pod — which is what GitHub does with `services.*.env` too. A credential to anything that outlives the job does not belong here.
 - `memory` (String) Memory limit for this container, e.g. "1Gi". Defaults to the platform's own.
 

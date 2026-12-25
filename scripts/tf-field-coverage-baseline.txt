@@ -32,13 +32,13 @@ Domain.bucket_id
 # A job's app is `app`, as written, beside the `app_id` it resolved to; the
 # name the API joins on is what `app` already is when written by name.
 Job.app_name
-# Who reaches an app, a database, a bucket or a secret is each an
+# Who reaches an app, an instance, a bucket or a secret is each an
 # `fpcloud_iam_binding`, on the resource or on its project or organization;
 # reading them back onto the resource would make one grant two resources'
 # state. The same for everything an account holds.
 App.access
 Bucket.access
-Database.access
+Instance.access
 Secret.access
 ServiceAccount.bindings
 # Where a binding is held relative to a resource it reaches is a fact about
@@ -91,14 +91,14 @@ Bucket.used_bytes
 # tenant's own write volume rather than by anything declared, so an attribute
 # over it would rewrite state on every refresh and converge on nothing. It is
 # also the one field here a config could actively misuse — fed into another
-# resource's argument it would replace that resource continuously. `fpcloud db
+# resource's argument it would replace that resource continuously. `fpcloud instance
 # show` and the console are where a staleness reading belongs.
-Database.replication_lag_seconds
-# Why a database is not as it should be, in words, with the time it began. A
+Instance.replication_lag_seconds
+# Why an instance is not as it should be, in words, with the time it began. A
 # diagnostic that changes while nothing in the config does, as a runner's are
 # above. What a config can act on is `status`, which already says `degraded`;
-# `fpcloud db get` and the console carry the reason.
-Database.problems
+# `fpcloud instance get` and the console carry the reason.
+Instance.problems
 
 # `firewall` on an app and on a bucket is a reference, by name or id, and
 # `firewall_id` is the id it resolved to. The rest of what the API reports
@@ -121,10 +121,10 @@ App.firewall.findings
 Bucket.firewall.findings
 
 # --- the same state, spelled declaratively somewhere else ---------------
-# `backup.enabled` is where a database says whether it is backed up. This is
+# `backup.enabled` is where an instance says whether it is backed up. This is
 # the server echoing that decision back inverted, so an attribute for it
 # would be a second way to say one thing, and the two could disagree.
-Database.backups_disabled
+Instance.backups_disabled
 
 # --- derived by the platform, addressable by nothing --------------------
 IAMBinding.resource_name
@@ -147,7 +147,7 @@ ServiceAccountKey.expires_at
 BillingBudget.updated_at
 Bucket.created_at
 Bucket.updated_at
-Database.updated_at
+Instance.updated_at
 Domain.updated_at
 Job.created_at
 Job.updated_at
@@ -160,11 +160,11 @@ ServiceAccount.updated_at
 # console draws what it offers from them. They are a fact about the credential
 # the provider runs with, not about the project, and state that changed with
 # the operator's identity would be drift nobody declared. The same holds for
-# the caller's permissions on one app, database, bucket or secret.
+# the caller's permissions on one app, instance, bucket or secret.
 Project.caller_permissions
 App.caller_permissions
 Bucket.caller_permissions
-Database.caller_permissions
+Instance.caller_permissions
 Secret.caller_permissions
 
 # --- a catalog instance is made, never declared (ADR-235) ------------------
@@ -176,16 +176,16 @@ App.template
 App.template_update
 
 # --- project secrets (#1069) ----------------------------------------------
-# Which apps reference a database's or a bucket's secret is live state a read
+# Which apps reference an instance's or a bucket's secret is live state a read
 # reports, not configuration: fpcloud_app's secret_env is where the binding
 # is declared, and expressing the reverse index as an attribute would put the
 # same fact in two places of one plan.
-Database.used_by
+Instance.used_by
 Bucket.used_by
-# Set only on a database's or a bucket's secret, which the platform creates
+# Set only on an instance's or a bucket's secret, which the platform creates
 # and deletes with its resource — never on one Terraform manages, so a config
 # could never legitimately write it.
-Secret.owner_database_id
+Secret.owner_instance_id
 Secret.owner_bucket_id
 # The app a template generated the secret for (ADR-297): set by instantiate
 # and upgrade, deleted with the app, never written by a config.

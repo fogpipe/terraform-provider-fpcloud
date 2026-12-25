@@ -297,3 +297,55 @@ func moveReference(old string, k referenceKind) func(map[string]json.RawMessage)
 		return nil
 	}
 }
+
+func rawStateMover(r resource.Resource, source string, steps func(version int64) []func(map[string]json.RawMessage) error) resource.StateMover {
+	return resource.StateMover{
+		StateMover: func(ctx context.Context, req resource.MoveStateRequest, resp *resource.MoveStateResponse) {
+			if req.SourceTypeName != source {
+				return
+			}
+			if req.SourceRawState == nil {
+				resp.Diagnostics.AddError("Unable to move "+source, "The source state is empty.")
+				return
+			}
+			var raw map[string]json.RawMessage
+			if err := json.Unmarshal(req.SourceRawState.JSON, &raw); err != nil {
+				resp.Diagnostics.AddError("Unable to move "+source, err.Error())
+				return
+			}
+			for _, step := range steps(req.SourceSchemaVersion) {
+				if err := step(raw); err != nil {
+					resp.Diagnostics.AddError("Unable to move "+source, err.Error())
+					return
+				}
+			}
+			stepped, err := json.Marshal(raw)
+			if err != nil {
+				resp.Diagnostics.AddError("Unable to move "+source, err.Error())
+				return
+			}
+			typ := schemaType(ctx, r)
+			out, err := pruneToSchema(stepped, typ)
+			if err != nil {
+				resp.Diagnostics.AddError("Unable to move "+source, err.Error())
+				return
+			}
+			value, err := tftypes.ValueFromJSON(out, typ)
+			if err != nil {
+				resp.Diagnostics.AddError("Unable to move "+source, err.Error())
+				return
+			}
+			resp.TargetState.Raw = value
+		},
+	}
+}
+
+func renameAttribute(from, to string) func(map[string]json.RawMessage) error {
+	return func(raw map[string]json.RawMessage) error {
+		if v, ok := raw[from]; ok {
+			raw[to] = v
+			delete(raw, from)
+		}
+		return nil
+	}
+}

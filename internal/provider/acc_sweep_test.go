@@ -18,7 +18,7 @@ import (
 // run reclaims it. Every test runs under `go test -timeout 30m`, so nothing a
 // live run owns — this one or a concurrent one — can be this old; a project
 // that is belongs to a run that was killed, or whose teardown failed. Kept
-// just past the timeout: the org holds two default databases, so a leak that
+// just past the timeout: the org holds two default instances, so a leak that
 // outlives the next run's start starves it.
 const accSweepAge = 35 * time.Minute
 

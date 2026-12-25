@@ -23,9 +23,10 @@ import (
 )
 
 var (
-	_ resource.Resource                = &DatabaseSubscriptionResource{}
-	_ resource.ResourceWithConfigure   = &DatabaseSubscriptionResource{}
-	_ resource.ResourceWithImportState = &DatabaseSubscriptionResource{}
+	_ resource.Resource                 = &DatabaseSubscriptionResource{}
+	_ resource.ResourceWithConfigure    = &DatabaseSubscriptionResource{}
+	_ resource.ResourceWithImportState  = &DatabaseSubscriptionResource{}
+	_ resource.ResourceWithUpgradeState = &DatabaseSubscriptionResource{}
 )
 
 // NewDatabaseSubscriptionResource returns a new subscription resource.
@@ -34,7 +35,7 @@ func NewDatabaseSubscriptionResource() resource.Resource {
 }
 
 // DatabaseSubscriptionResource manages logical replication INTO a managed
-// database from an external PostgreSQL, so moving onto fpcloud costs a
+// instance from an external PostgreSQL, so moving onto fpcloud costs a
 // connection switch rather than a full dump and restore.
 type DatabaseSubscriptionResource struct {
 	client *providerData
@@ -43,7 +44,7 @@ type DatabaseSubscriptionResource struct {
 // DatabaseSubscriptionResourceModel describes the resource data model.
 type DatabaseSubscriptionResourceModel struct {
 	ID                types.String `tfsdk:"id"`
-	DatabaseID        types.String `tfsdk:"database_id"`
+	InstanceID        types.String `tfsdk:"instance_id"`
 	Name              types.String `tfsdk:"name"`
 	Publication       types.String `tfsdk:"publication"`
 	PublicationDBName types.String `tfsdk:"publication_dbname"`
@@ -98,21 +99,22 @@ func (r *DatabaseSubscriptionResource) Metadata(_ context.Context, req resource.
 
 func (r *DatabaseSubscriptionResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Subscribes a managed database to a publication on an external PostgreSQL (logical replication), " +
+		Version: 1,
+		Description: "Subscribes a managed instance to a publication on an external PostgreSQL (logical replication), " +
 			"so a migration onto fpcloud costs a connection switch instead of a full dump and restore. " +
-			"Schema is NOT replicated: load the schema into the managed database first, then declare this — " +
-			"a subscription against an empty database connects and moves nothing. " +
-			"fpcloud opens egress from this database to the declared host and port for as long as the subscription exists, and to nothing else.",
+			"Schema is NOT replicated: load the schema into the managed instance first, then declare this — " +
+			"a subscription against an empty instance connects and moves nothing. " +
+			"fpcloud opens egress from this instance to the declared host and port for as long as the subscription exists, and to nothing else.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
-				Description: "The identifier of the subscription (\"<database_id>/<name>\").",
+				Description: "The identifier of the subscription (\"<instance_id>/<name>\").",
 				Computed:    true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			"database_id": schema.StringAttribute{
-				Description: "The managed database that subscribes.",
+			"instance_id": schema.StringAttribute{
+				Description: "The managed instance that subscribes.",
 				Required:    true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
@@ -202,7 +204,7 @@ func (r *DatabaseSubscriptionResource) Schema(_ context.Context, _ resource.Sche
 				Computed:    true,
 				Attributes: map[string]schema.Attribute{
 					"state": schema.StringAttribute{
-						Description: "\"replicating\", \"down\", or \"unknown\" when the database could not be asked. Never empty.",
+						Description: "\"replicating\", \"down\", or \"unknown\" when the instance could not be asked. Never empty.",
 						Computed:    true,
 					},
 					"reason": schema.StringAttribute{
@@ -265,7 +267,7 @@ func (r *DatabaseSubscriptionResource) Create(ctx context.Context, req resource.
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	sub, err := r.client.CreateDatabaseSubscription(ctx, plan.DatabaseID.ValueString(), client.CreateDatabaseSubscriptionRequest{
+	sub, err := r.client.CreateDatabaseSubscription(ctx, plan.InstanceID.ValueString(), client.CreateDatabaseSubscriptionRequest{
 		Name:              plan.Name.ValueString(),
 		Publication:       plan.Publication.ValueString(),
 		PublicationDBName: plan.PublicationDBName.ValueString(),
@@ -299,7 +301,7 @@ func (r *DatabaseSubscriptionResource) Read(ctx context.Context, req resource.Re
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	sub, err := r.client.GetDatabaseSubscription(ctx, state.DatabaseID.ValueString(), state.Name.ValueString())
+	sub, err := r.client.GetDatabaseSubscription(ctx, state.InstanceID.ValueString(), state.Name.ValueString())
 	if err != nil {
 		if apiErr, ok := err.(*client.APIError); ok && apiErr.StatusCode == 404 {
 			resp.State.RemoveResource(ctx)
@@ -339,7 +341,7 @@ func (r *DatabaseSubscriptionResource) Delete(ctx context.Context, req resource.
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	err := r.client.DeleteDatabaseSubscription(ctx, state.DatabaseID.ValueString(), state.Name.ValueString())
+	err := r.client.DeleteDatabaseSubscription(ctx, state.InstanceID.ValueString(), state.Name.ValueString())
 	if err != nil {
 		if apiErr, ok := err.(*client.APIError); ok && apiErr.StatusCode == 404 {
 			return
@@ -357,8 +359,8 @@ func (r *DatabaseSubscriptionResource) Delete(ctx context.Context, req resource.
 // is carried in from the caller, because no read returns it.
 func mapSubscriptionToState(ctx context.Context, sub *client.DatabaseSubscription, password types.String, state *DatabaseSubscriptionResourceModel) diag.Diagnostics {
 	var diags diag.Diagnostics
-	state.ID = types.StringValue(sub.DatabaseID + "/" + sub.Name)
-	state.DatabaseID = types.StringValue(sub.DatabaseID)
+	state.ID = types.StringValue(sub.InstanceID + "/" + sub.Name)
+	state.InstanceID = types.StringValue(sub.InstanceID)
 	state.Name = types.StringValue(sub.Name)
 	state.Publication = types.StringValue(sub.Publication)
 	state.PublicationDBName = optionalString(sub.PublicationDBName)
@@ -408,7 +410,7 @@ func subscriptionTimestamp(v *time.Time) types.String {
 	return types.StringValue(v.Format(time.RFC3339))
 }
 
-// ImportState takes "<database_id>/<name>". password imports as null and the
+// ImportState takes "<instance_id>/<name>". password imports as null and the
 // first apply then replaces the subscription, which is stated rather than
 // smoothed over: there is no way to import a credential nothing returns.
 func (r *DatabaseSubscriptionResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
@@ -416,11 +418,17 @@ func (r *DatabaseSubscriptionResource) ImportState(ctx context.Context, req reso
 	if !found || dbID == "" || name == "" {
 		resp.Diagnostics.AddError(
 			"Unexpected import identifier",
-			fmt.Sprintf("Expected \"<database_id>/<name>\", got: %q", req.ID),
+			fmt.Sprintf("Expected \"<instance_id>/<name>\", got: %q", req.ID),
 		)
 		return
 	}
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("database_id"), dbID)...)
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("instance_id"), dbID)...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("name"), name)...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
+}
+
+func (r *DatabaseSubscriptionResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
+	return map[int64]resource.StateUpgrader{
+		0: rawStateUpgrader(r, "database subscription", renameAttribute("database_id", "instance_id")),
+	}
 }

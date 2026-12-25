@@ -3,12 +3,12 @@
 page_title: "fpcloud_iam_binding Resource - fpcloud"
 subcategory: ""
 description: |-
-  Manages an IAM binding: a member holding a role on a Fogpipe organization or project, or, with resource, handed an app, database, bucket or secret in it (app.deployer, database.user, bucket.reader or bucket.user, secret.reader or secret.writer). Billing is two roles on the organization, billing.viewer and billing.admin, which an owner holds by inclusion. A member may hold several roles on one target; each is its own binding. A binding to user:<email> is the person's invitation. A moved block from fpcloud_org_member or fpcloud_billing_binding carries their state over.
+  Manages an IAM binding: a member holding a role on a Fogpipe organization or project, or, with resource, handed an app, instance, bucket or secret in it (app.deployer, instance.user, bucket.reader or bucket.user, secret.reader or secret.writer). Billing is two roles on the organization, billing.viewer and billing.admin, which an owner holds by inclusion. A member may hold several roles on one target; each is its own binding. A binding to user:<email> is the person's invitation. A moved block from fpcloud_org_member or fpcloud_billing_binding carries their state over.
 ---
 
 # fpcloud_iam_binding (Resource)
 
-Manages an IAM binding: a member holding a role on a Fogpipe organization or project, or, with `resource`, handed an app, database, bucket or secret in it (`app.deployer`, `database.user`, `bucket.reader` or `bucket.user`, `secret.reader` or `secret.writer`). Billing is two roles on the organization, `billing.viewer` and `billing.admin`, which an owner holds by inclusion. A member may hold several roles on one target; each is its own binding. A binding to `user:<email>` is the person's invitation. A `moved` block from `fpcloud_org_member` or `fpcloud_billing_binding` carries their state over.
+Manages an IAM binding: a member holding a role on a Fogpipe organization or project, or, with `resource`, handed an app, instance, bucket or secret in it (`app.deployer`, `instance.user`, `bucket.reader` or `bucket.user`, `secret.reader` or `secret.writer`). Billing is two roles on the organization, `billing.viewer` and `billing.admin`, which an owner holds by inclusion. A member may hold several roles on one target; each is its own binding. A binding to `user:<email>` is the person's invitation. A `moved` block from `fpcloud_org_member` or `fpcloud_billing_binding` carries their state over.
 
 ## Example Usage
 
@@ -31,13 +31,13 @@ resource "fpcloud_iam_binding" "finance_reads_the_bill" {
 
 # A resource handed to an app's own identity, with no secret reference in the
 # app's env: the binding alone is the grant. The role is one held on the kind:
-# `database.user`; `bucket.reader`, `bucket.user` or `bucket.publisher`;
+# `instance.user`; `bucket.reader`, `bucket.user` or `bucket.publisher`;
 # `secret.reader`.
 resource "fpcloud_iam_binding" "api_uses_orders" {
   project  = fpcloud_project.production.id
-  resource = "database/${fpcloud_database.orders.id}"
+  resource = "instance/${fpcloud_instance.orders.id}"
   member   = "serviceAccount:${fpcloud_app.api.service_account}"
-  role     = "database.user"
+  role     = "instance.user"
 }
 ```
 
@@ -53,7 +53,7 @@ resource "fpcloud_iam_binding" "api_uses_orders" {
 
 - `org` (String) The organization, by name or id, the role is held on. Exactly one of `org` and `project`. It records the reference as written: another spelling of the same organization changes nothing, and only a different organization forces a new binding.
 - `project` (String) The project, by name or id, the role is held on. Exactly one of `org` and `project`. It records the reference as written: another spelling of the same project changes nothing, and only a different project forces a new binding.
-- `resource` (String) A resource in the scope handed to the member instead of a role on the scope, as `<kind>/<id>`: `app/<id>`, `database/<id>`, `bucket/<id>` or `secret/<id>` of the project, or `secret/<id>` for an organization's own secret. The role is then one held on that kind, which `fpcloud iam roles` lists: `app.deployer` on an app, `database.user` on a database, `bucket.reader`, `bucket.user` or `bucket.publisher` on a bucket, `secret.reader` or `secret.writer` on a secret. Handing a resource over needs `iam.set` on it and everything the role carries, so an owner does it.
+- `resource` (String) A resource in the scope handed to the member instead of a role on the scope, as `<kind>/<id>`: `app/<id>`, `instance/<id>`, `bucket/<id>` or `secret/<id>` of the project, or `secret/<id>` for an organization's own secret. The role is then one held on that kind, which `fpcloud iam roles` lists: `app.deployer` on an app, `instance.user` on an instance, `bucket.reader`, `bucket.user` or `bucket.publisher` on a bucket, `secret.reader` or `secret.writer` on a secret. Handing a resource over needs `iam.set` on it and everything the role carries, so an owner does it.
 
 ### Read-Only
 

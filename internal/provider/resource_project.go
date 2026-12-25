@@ -184,8 +184,8 @@ func (r *ProjectResource) Create(ctx context.Context, req resource.CreateRequest
 }
 
 // nameFreeWait bounds how long a create waits for the name of a deleted
-// project or database whose teardown is still running. A teardown waits for
-// every database instance to stop, which takes minutes, and the platform calls
+// project or instance whose teardown is still running. A teardown waits for
+// every instance instance to stop, which takes minutes, and the platform calls
 // a teardown stuck only past 35 minutes, so this outlasts any teardown that is
 // going to finish.
 const nameFreeWait = 40 * time.Minute
@@ -390,7 +390,7 @@ func (r *ProjectResource) apply(m *ProjectResourceModel, project *client.Project
 // uuid, an opaque id and a readable name alike — so comparing the strings makes
 // a rename, or a rewrite onto the id every derivation uses, indistinguishable
 // from moving the project somewhere else. It is the same project, and replacing
-// it takes its apps, its databases and its buckets with it.
+// it takes its apps, its instances and its buckets with it.
 //
 // So the spelling is resolved, once, and only when it changed: the frozen id it
 // resolves to is what decides. An unchanged reference costs no request, which is

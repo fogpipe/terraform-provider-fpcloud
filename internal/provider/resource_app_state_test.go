@@ -57,10 +57,10 @@ func TestUpgradeAppState_MountsBecomeScratchDirectories(t *testing.T) {
 
 func TestUpgradeAppState_EveryAttributeTheSchemaLostIsDropped(t *testing.T) {
 	prior := `{"id":"a","name":"grannsnack","image":"x","replicas":2,"mode":"always-on","traffic":[],` +
-		`"database":"db","secret":{"API_KEY":"k"},"env":{"A":"1"},"health_check_path":"/healthz"}`
+		`"instance":"db","secret":{"API_KEY":"k"},"env":{"A":"1"},"health_check_path":"/healthz"}`
 	for _, version := range []int64{0, 1, 2, 3} {
 		got := upgradeAppState(t, version, prior)
-		for _, gone := range []string{"database", "secret", "mode", "traffic", "replicas", "health_check_path"} {
+		for _, gone := range []string{"instance", "secret", "mode", "traffic", "replicas", "health_check_path"} {
 			_, kept := got[gone]
 			assert.False(t, kept, "%s leaves the state from version %d", gone, version)
 		}

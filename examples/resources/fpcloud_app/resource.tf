@@ -32,7 +32,7 @@ resource "fpcloud_app" "web" {
   # unset keeps that probe's default.
   probes = {
     readiness = {
-      path = "/ready" # checks the database
+      path = "/ready" # checks the instance
     }
     liveness = {
       path = "/healthz" # no downstream — a DB blip must not restart the pod

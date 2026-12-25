@@ -1,7 +1,7 @@
 # terraform-provider-fpcloud
 
 The OpenTofu / Terraform provider for [Fogpipe](https://cloud.fogpipe.com) — a
-European PaaS. Manage projects, apps, databases, domains, IAM, service
+European PaaS. Manage projects, apps, instances, domains, IAM, service
 accounts, and OIDC federation declaratively.
 
 The provider is a 1:1 mirror of the `fpcloud` CLI and talks to the same REST API,

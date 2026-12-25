@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 
 	"github.com/fogpipe/cloud-cli/pkg/client"
@@ -15,26 +16,27 @@ import (
 )
 
 var (
-	_ resource.Resource                = &DatabaseBackupDestinationResource{}
-	_ resource.ResourceWithConfigure   = &DatabaseBackupDestinationResource{}
-	_ resource.ResourceWithImportState = &DatabaseBackupDestinationResource{}
+	_ resource.Resource                = &InstanceBackupDestinationResource{}
+	_ resource.ResourceWithConfigure   = &InstanceBackupDestinationResource{}
+	_ resource.ResourceWithImportState = &InstanceBackupDestinationResource{}
+	_ resource.ResourceWithMoveState   = &InstanceBackupDestinationResource{}
 )
 
-// NewDatabaseBackupDestinationResource returns a new backup-destination resource.
-func NewDatabaseBackupDestinationResource() resource.Resource {
-	return &DatabaseBackupDestinationResource{}
+// NewInstanceBackupDestinationResource returns a new backup-destination resource.
+func NewInstanceBackupDestinationResource() resource.Resource {
+	return &InstanceBackupDestinationResource{}
 }
 
-// DatabaseBackupDestinationResource manages a database's external (BYOB) backup
-// destination — the customer's own bucket a database backs up directly to.
-type DatabaseBackupDestinationResource struct {
+// InstanceBackupDestinationResource manages an instance's external (BYOB) backup
+// destination — the customer's own bucket an instance backs up directly to.
+type InstanceBackupDestinationResource struct {
 	client *providerData
 }
 
-// DatabaseBackupDestinationResourceModel describes the resource data model.
-type DatabaseBackupDestinationResourceModel struct {
+// InstanceBackupDestinationResourceModel describes the resource data model.
+type InstanceBackupDestinationResourceModel struct {
 	ID              types.String `tfsdk:"id"`
-	DatabaseID      types.String `tfsdk:"database_id"`
+	InstanceID      types.String `tfsdk:"instance_id"`
 	Provider        types.String `tfsdk:"provider_type"`
 	Bucket          types.String `tfsdk:"bucket"`
 	Region          types.String `tfsdk:"region"`
@@ -59,26 +61,27 @@ type DatabaseBackupDestinationResourceModel struct {
 	LastRestoreError     types.String `tfsdk:"last_restore_error"`
 }
 
-func (r *DatabaseBackupDestinationResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
-	resp.TypeName = req.ProviderTypeName + "_database_backup_destination"
+func (r *InstanceBackupDestinationResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
+	resp.TypeName = req.ProviderTypeName + "_instance_backup_destination"
 }
 
-func (r *DatabaseBackupDestinationResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+func (r *InstanceBackupDestinationResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manages a database's external (bring-your-own-bucket) backup destination. " +
+		Description: "Manages an instance's external (bring-your-own-bucket) backup destination. " +
+			"It was `fpcloud_database_backup_destination`: a `moved` block from that address keeps it. " +
 			"Keyless via OIDC federation for AWS (role_arn) and GCP (wif_provider + service_account), " +
 			"or a static key for any S3-compatible store (provider \"s3\": endpoint + access_key_id + secret_access_key) " +
 			"— Cloudflare R2, Backblaze B2, Hetzner Object Storage, Garage.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
-				Description: "The identifier of the backup destination (equals the database ID).",
+				Description: "The identifier of the backup destination (equals the instance ID).",
 				Computed:    true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			"database_id": schema.StringAttribute{
-				Description: "The database this backup destination belongs to.",
+			"instance_id": schema.StringAttribute{
+				Description: "The instance this backup destination belongs to.",
 				Required:    true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
@@ -105,7 +108,7 @@ func (r *DatabaseBackupDestinationResource) Schema(_ context.Context, _ resource
 				// treats absent as false: without it a null config value comes
 				// back false after apply, which Terraform rejects as an
 				// inconsistent result.
-				Description: "Skip the <project>/<database> nesting fpcloud otherwise adds after prefix, so objects land at prefix/ (bucket root when prefix is also unset). Defaults to false (today's nested layout).",
+				Description: "Skip the <project>/<instance> nesting fpcloud otherwise adds after prefix, so objects land at prefix/ (bucket root when prefix is also unset). Defaults to false (today's nested layout).",
 				Optional:    true,
 				Computed:    true,
 				Default:     booldefault.StaticBool(false),
@@ -156,7 +159,7 @@ func (r *DatabaseBackupDestinationResource) Schema(_ context.Context, _ resource
 				Computed:    true,
 			},
 			"subject": schema.StringAttribute{
-				Description: "The OIDC subject the database's backup token carries, for `aws` and `gcp`: the value to pin the AWS role trust policy or GCP workload identity binding to. Empty for `s3`, which presents no token.",
+				Description: "The OIDC subject the instance's backup token carries, for `aws` and `gcp`: the value to pin the AWS role trust policy or GCP workload identity binding to. Empty for `s3`, which presents no token.",
 				Computed:    true,
 			},
 			"last_restored_at": schema.StringAttribute{
@@ -175,7 +178,7 @@ func (r *DatabaseBackupDestinationResource) Schema(_ context.Context, _ resource
 	}
 }
 
-func (r *DatabaseBackupDestinationResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
+func (r *InstanceBackupDestinationResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	if req.ProviderData == nil {
 		return
 	}
@@ -190,8 +193,8 @@ func (r *DatabaseBackupDestinationResource) Configure(_ context.Context, req res
 	r.client = c
 }
 
-func (r *DatabaseBackupDestinationResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	var plan DatabaseBackupDestinationResourceModel
+func (r *InstanceBackupDestinationResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	var plan InstanceBackupDestinationResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -205,13 +208,13 @@ func (r *DatabaseBackupDestinationResource) Create(ctx context.Context, req reso
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
-func (r *DatabaseBackupDestinationResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
-	var state DatabaseBackupDestinationResourceModel
+func (r *InstanceBackupDestinationResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	var state InstanceBackupDestinationResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	dest, err := r.client.GetBackupDestination(ctx, state.DatabaseID.ValueString())
+	dest, err := r.client.GetBackupDestination(ctx, state.InstanceID.ValueString())
 	if err != nil {
 		if apiErr, ok := err.(*client.APIError); ok && apiErr.StatusCode == 404 {
 			resp.State.RemoveResource(ctx)
@@ -225,8 +228,8 @@ func (r *DatabaseBackupDestinationResource) Read(ctx context.Context, req resour
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
-func (r *DatabaseBackupDestinationResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan DatabaseBackupDestinationResourceModel
+func (r *InstanceBackupDestinationResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var plan InstanceBackupDestinationResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -240,13 +243,13 @@ func (r *DatabaseBackupDestinationResource) Update(ctx context.Context, req reso
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
-func (r *DatabaseBackupDestinationResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	var state DatabaseBackupDestinationResourceModel
+func (r *InstanceBackupDestinationResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var state InstanceBackupDestinationResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if err := r.client.DeleteBackupDestination(ctx, state.DatabaseID.ValueString()); err != nil {
+	if err := r.client.DeleteBackupDestination(ctx, state.InstanceID.ValueString()); err != nil {
 		if apiErr, ok := err.(*client.APIError); ok && apiErr.StatusCode == 404 {
 			return
 		}
@@ -257,8 +260,8 @@ func (r *DatabaseBackupDestinationResource) Delete(ctx context.Context, req reso
 // set upserts the destination from the plan (shared by Create/Update). The
 // secret_access_key from the plan is sent as-is (empty keeps the stored one); the
 // API never returns it, so callers keep the plan value in state.
-func (r *DatabaseBackupDestinationResource) set(ctx context.Context, plan *DatabaseBackupDestinationResourceModel) (*client.BackupDestination, error) {
-	return r.client.SetBackupDestination(ctx, plan.DatabaseID.ValueString(), client.SetBackupDestinationRequest{
+func (r *InstanceBackupDestinationResource) set(ctx context.Context, plan *InstanceBackupDestinationResourceModel) (*client.BackupDestination, error) {
+	return r.client.SetBackupDestination(ctx, plan.InstanceID.ValueString(), client.SetBackupDestinationRequest{
 		Provider:        plan.Provider.ValueString(),
 		Bucket:          plan.Bucket.ValueString(),
 		Region:          plan.Region.ValueString(),
@@ -278,8 +281,8 @@ func (r *DatabaseBackupDestinationResource) set(ctx context.Context, plan *Datab
 // mapBackupDestinationToState maps an API response to Terraform state. The write-only
 // secret_access_key is left untouched (the API never echoes it back), so whatever the
 // plan/state already holds is preserved.
-func mapBackupDestinationToState(dest *client.BackupDestination, state *DatabaseBackupDestinationResourceModel) {
-	state.ID = state.DatabaseID
+func mapBackupDestinationToState(dest *client.BackupDestination, state *InstanceBackupDestinationResourceModel) {
+	state.ID = state.InstanceID
 	state.Provider = types.StringValue(dest.Provider)
 	state.Bucket = types.StringValue(dest.Bucket)
 	state.Region = optionalString(dest.Region)
@@ -313,11 +316,17 @@ func optionalString(v string) types.String {
 	return types.StringValue(v)
 }
 
-// ImportState takes the database id alone: a database has at most one backup
-// destination, and this resource's id is the database's. secret_access_key is
+// ImportState takes the instance id alone: an instance has at most one backup
+// destination, and this resource's id is the instance's. secret_access_key is
 // write-only and imports as null — the first apply re-sends the configured
 // value, which the server accepts as a rotation of the stored one.
-func (r *DatabaseBackupDestinationResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("database_id"), req.ID)...)
+func (r *InstanceBackupDestinationResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("instance_id"), req.ID)...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
+}
+
+func (r *InstanceBackupDestinationResource) MoveState(context.Context) []resource.StateMover {
+	return []resource.StateMover{rawStateMover(r, "fpcloud_database_backup_destination", func(int64) []func(map[string]json.RawMessage) error {
+		return []func(map[string]json.RawMessage) error{renameAttribute("database_id", "instance_id")}
+	})}
 }

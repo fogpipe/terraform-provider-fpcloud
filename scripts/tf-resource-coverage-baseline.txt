@@ -36,10 +36,10 @@ RemoveOrgMember
 RemoveSignInMethod
 # --- one-shot operations and cross-project reads (fogpipe/cloud-workspace#306
 #     bumped the client and surfaced these; each is a reviewed exclusion) -----
-# The database tunnel's connection details (ADR-045, ADR-154): a credential
+# The instance tunnel's connection details: a credential
 # minted per call and valid for that call. There is no state to converge on.
-GetDatabaseConnection
-GetReadOnlyDatabaseConnection
+GetInstanceConnection
+GetReadOnlyInstanceConnection
 # A pool recycle (#145) is an operation with a lifetime, not a state. `apply`
 # has no way to say "restart now and not again", so an attribute over it would
 # either recycle on every apply or sit as permanent drift. `fpcloud runner
@@ -47,7 +47,7 @@ GetReadOnlyDatabaseConnection
 RestartRunner
 # Waiting for that recycle to finish is the same operation, watched to its end.
 WaitRunnerRestarted
-# Deploying a catalog template (ADR-235) creates an app, a database and a
+# Deploying a catalog template creates an app, an instance and a
 # bucket the practitioner did not declare, and `app upgrade` is an action on
 # one of them, not a state. OpenTofu's surface is `data.fpcloud_template`,
 # from which a module declares the three resources itself.
@@ -60,10 +60,10 @@ ListTemplates
 # creates nothing, changes nothing and has no id — there is no resource for it
 # to be.
 CheckRunnerWorkflows
-# Who did what inside a database tunnel (ADR-163), read from the log store for
+# Who did what inside an instance tunnel, read from the log store for
 # its retention. An observation of the past, and one that moves between two
 # consecutive plans.
-DatabaseAuditLog
+InstanceAuditLog
 AuthConfig
 AuthSecurity
 
@@ -71,7 +71,7 @@ AuthSecurity
 CreateBackup
 DeleteBackup
 ListBackups
-RestoreDatabase
+RestoreInstance
 RunBackupDestination
 RestoreBackupDestination
 RollbackApp
@@ -121,7 +121,7 @@ DeleteRegistryTag
 ListRegistryCVEs
 # the same answer for the image an app is RUNNING (fogpipe/cloud-workspace#934).
 # A vulnerability list is a read of changing external facts — the same bytes
-# gain CVEs as the scanner's database learns them — so it is not infrastructure
+# gain CVEs as the scanner's instance learns them — so it is not infrastructure
 # state a plan can converge on, and a data source over it would diff on every
 # refresh for reasons nobody declared.
 ListAppCVEs
@@ -154,10 +154,10 @@ ProjectStatus
 Changelog
 
 # "list all X" convenience — every existing data source in this provider is a
-# singular lookup (project/app/database); a collection-listing data source has
+# singular lookup (project/app/instance); a collection-listing data source has
 # no precedent here and no clear use case yet
-ListDatabases
-# a database's subscriptions (ADR-172): each one IS declared, by
+ListInstances
+# an instance's subscriptions: each one IS declared, by
 # fpcloud_database_subscription, which reads its own with GetDatabaseSubscription.
 # Enumerating them is the same "list all X" shape as the line above, and the
 # health it reports moves between two consecutive reads — a data source over it

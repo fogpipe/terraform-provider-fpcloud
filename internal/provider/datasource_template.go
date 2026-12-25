@@ -16,7 +16,7 @@ var _ datasource.DataSource = &TemplateDataSource{}
 // There is no resource that instantiates a template: OpenTofu's model is that
 // the practitioner declares each resource, so a template here is a module
 // written from this data source — the image, env, inputs and needs it reports
-// are what a fpcloud_app, fpcloud_database and fpcloud_bucket take.
+// are what a fpcloud_app, fpcloud_instance and fpcloud_bucket take.
 type TemplateDataSource struct {
 	client *providerData
 }
@@ -38,11 +38,11 @@ type TemplateDataSourceModel struct {
 	Env             types.Map    `tfsdk:"env"`
 	Secrets         types.List   `tfsdk:"secrets"`
 	Inputs          types.List   `tfsdk:"inputs"`
-	DatabaseEngine  types.String `tfsdk:"database_engine"`
-	DatabaseVersion types.String `tfsdk:"database_version"`
-	DatabaseCPU     types.String `tfsdk:"database_cpu"`
-	DatabaseMemory  types.String `tfsdk:"database_memory"`
-	DatabaseStorage types.String `tfsdk:"database_storage"`
+	InstanceEngine  types.String `tfsdk:"instance_engine"`
+	InstanceVersion types.String `tfsdk:"instance_version"`
+	InstanceCPU     types.String `tfsdk:"instance_cpu"`
+	InstanceMemory  types.String `tfsdk:"instance_memory"`
+	InstanceStorage types.String `tfsdk:"instance_storage"`
 	Reserved        types.Map    `tfsdk:"reserved"`
 	Bucket          types.Bool   `tfsdk:"bucket"`
 	BucketPublic    types.Bool   `tfsdk:"bucket_public_read"`
@@ -70,7 +70,7 @@ func (d *TemplateDataSource) Metadata(_ context.Context, req datasource.Metadata
 
 func (d *TemplateDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Use this data source to read one entry of the curated app catalog: the mirrored image, the environment it needs, the inputs it asks for and what it creates beside the app. Declare a fpcloud_database, a fpcloud_bucket and a fpcloud_app from it; the console and `fpcloud template deploy` do the same expansion in one step.",
+		Description: "Use this data source to read one entry of the curated app catalog: the mirrored image, the environment it needs, the inputs it asks for and what it creates beside the app. Declare a fpcloud_instance, a fpcloud_bucket and a fpcloud_app from it; the console and `fpcloud template deploy` do the same expansion in one step.",
 		Attributes: map[string]schema.Attribute{
 			"name": schema.StringAttribute{
 				Description: "The catalog entry's name.",
@@ -104,7 +104,7 @@ func (d *TemplateDataSource) Schema(_ context.Context, _ datasource.SchemaReques
 				ElementType: types.StringType,
 			},
 			"env": schema.MapAttribute{
-				Description: "The app's plain environment: literal values and $(NAME) references to what the platform injects for the bound database, bucket and the app's own URL.",
+				Description: "The app's plain environment: literal values and $(NAME) references to what the platform injects for the bound instance, bucket and the app's own URL.",
 				Computed:    true,
 				ElementType: types.StringType,
 			},
@@ -126,24 +126,24 @@ func (d *TemplateDataSource) Schema(_ context.Context, _ datasource.SchemaReques
 					},
 				},
 			},
-			"database_engine": schema.StringAttribute{
-				Description: "The managed database engine the entry needs; empty when it needs none.",
+			"instance_engine": schema.StringAttribute{
+				Description: "The managed instance engine the entry needs; empty when it needs none.",
 				Computed:    true,
 			},
-			"database_version": schema.StringAttribute{
-				Description: "The database major the entry needs.",
+			"instance_version": schema.StringAttribute{
+				Description: "The instance major the entry needs.",
 				Computed:    true,
 			},
-			"database_cpu": schema.StringAttribute{
-				Description: "The CPU limit of each database instance the entry is created with; empty when it needs no database.",
+			"instance_cpu": schema.StringAttribute{
+				Description: "The CPU limit of each instance instance the entry is created with; empty when it needs no instance.",
 				Computed:    true,
 			},
-			"database_memory": schema.StringAttribute{
-				Description: "The memory limit of each database instance.",
+			"instance_memory": schema.StringAttribute{
+				Description: "The memory limit of each instance instance.",
 				Computed:    true,
 			},
-			"database_storage": schema.StringAttribute{
-				Description: "The database's volume; its replica, included, has one the same size.",
+			"instance_storage": schema.StringAttribute{
+				Description: "The instance's volume; its replica, included, has one the same size.",
 				Computed:    true,
 			},
 			"reserved": schema.MapAttribute{
@@ -244,18 +244,18 @@ func (d *TemplateDataSource) Read(ctx context.Context, req datasource.ReadReques
 	diags.Append(d2...)
 	data.Inputs = list
 
-	if db := t.Needs.Database; db != nil {
-		data.DatabaseEngine = types.StringValue(db.Engine)
-		data.DatabaseVersion = types.StringValue(db.Version)
-		data.DatabaseCPU = types.StringValue(db.CPU)
-		data.DatabaseMemory = types.StringValue(db.Memory)
-		data.DatabaseStorage = types.StringValue(db.Storage)
+	if db := t.Needs.Instance; db != nil {
+		data.InstanceEngine = types.StringValue(db.Engine)
+		data.InstanceVersion = types.StringValue(db.Version)
+		data.InstanceCPU = types.StringValue(db.CPU)
+		data.InstanceMemory = types.StringValue(db.Memory)
+		data.InstanceStorage = types.StringValue(db.Storage)
 	} else {
-		data.DatabaseEngine = types.StringValue("")
-		data.DatabaseVersion = types.StringValue("")
-		data.DatabaseCPU = types.StringValue("")
-		data.DatabaseMemory = types.StringValue("")
-		data.DatabaseStorage = types.StringValue("")
+		data.InstanceEngine = types.StringValue("")
+		data.InstanceVersion = types.StringValue("")
+		data.InstanceCPU = types.StringValue("")
+		data.InstanceMemory = types.StringValue("")
+		data.InstanceStorage = types.StringValue("")
 	}
 	data.Reserved, _ = types.MapValueFrom(ctx, types.StringType, orEmptyMap(t.Reserved))
 	if b := t.Needs.Bucket; b != nil {

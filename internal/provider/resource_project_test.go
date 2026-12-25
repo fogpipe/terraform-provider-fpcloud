@@ -85,7 +85,7 @@ resource "fpcloud_project" "test" {
 // The organization a project is in is a fact about the project; the string a
 // configuration reaches it by is not. `org` answers to a uuid, an opaque id and
 // a readable name alike, so a plan that compares the string calls a rename a
-// move and destroys the project, its apps, its databases and its buckets with
+// move and destroys the project, its apps, its instances and its buckets with
 // it (#213). What replacement keys on is the frozen id.
 func TestProjectOrgIsAReferenceNotTheOrganization(t *testing.T) {
 	var resp fwresource.SchemaResponse

@@ -14,42 +14,42 @@ import (
 	"github.com/fogpipe/terraform-provider-fpcloud/internal/provider"
 )
 
-// databaseStub answers a database create with refusals first, then the
-// database, and a delete with the database in `deleting` that never goes away:
+// instanceStub answers an instance create with refusals first, then the
+// instance, and a delete with the instance in `deleting` that never goes away:
 // a teardown still running when the destroy ends.
-type databaseStub struct {
+type instanceStub struct {
 	mu       sync.Mutex
 	refusals int
 	creates  int
 	deleted  bool
-	database client.Database
+	instance client.Instance
 }
 
-func (s *databaseStub) serve(w http.ResponseWriter, r *http.Request) {
+func (s *instanceStub) serve(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	switch {
-	case r.Method == http.MethodPost && r.URL.Path == "/api/v1/projects/proj-1/databases":
+	case r.Method == http.MethodPost && r.URL.Path == "/api/v1/projects/proj-1/instances":
 		s.creates++
 		if s.creates <= s.refusals {
 			w.WriteHeader(http.StatusConflict)
 			_ = json.NewEncoder(w).Encode(map[string]any{"error": map[string]string{
-				"code":    "DATABASE_TEARING_DOWN",
-				"message": "a deleted database of this name is still being torn down; retry once its delete has finished",
+				"code":    "INSTANCE_TEARING_DOWN",
+				"message": "a deleted instance of this name is still being torn down; retry once its delete has finished",
 			}})
 			return
 		}
 		w.WriteHeader(http.StatusCreated)
-		_ = json.NewEncoder(w).Encode(s.database)
-	case r.Method == http.MethodGet && r.URL.Path == "/api/v1/databases/"+s.database.ID:
-		d := s.database
+		_ = json.NewEncoder(w).Encode(s.instance)
+	case r.Method == http.MethodGet && r.URL.Path == "/api/v1/instances/"+s.instance.ID:
+		d := s.instance
 		if s.deleted {
 			d.Status = "deleting"
 		}
 		_ = json.NewEncoder(w).Encode(d)
-	case r.Method == http.MethodDelete && r.URL.Path == "/api/v1/databases/"+s.database.ID:
+	case r.Method == http.MethodDelete && r.URL.Path == "/api/v1/instances/"+s.instance.ID:
 		s.deleted = true
-		d := s.database
+		d := s.instance
 		d.Status = "deleting"
 		w.WriteHeader(http.StatusAccepted)
 		_ = json.NewEncoder(w).Encode(d)
@@ -59,14 +59,14 @@ func (s *databaseStub) serve(w http.ResponseWriter, r *http.Request) {
 }
 
 // A destroy returns once the delete is accepted, so a replace under the same
-// name reaches the create while the old database's teardown is still running.
+// name reaches the create while the old instance's teardown is still running.
 // The create waits for the name instead of failing the apply, and the destroy
 // does not wait for a teardown nobody needs finished.
-func TestDatabase_CreateWaitsForANameStillBeingTornDown(t *testing.T) {
+func TestInstance_CreateWaitsForANameStillBeingTornDown(t *testing.T) {
 	terraformBinary(t)
 	provider.SetNameFreePoll(t, 10*time.Millisecond)
 	stamp := time.Date(2026, 11, 16, 12, 0, 0, 0, time.UTC)
-	stub := &databaseStub{refusals: 2, database: client.Database{
+	stub := &instanceStub{refusals: 2, instance: client.Instance{
 		ID: "db-1", ProjectID: "proj-1", Name: "maindb", DisplayName: "maindb",
 		Engine: "postgres", Version: "18", Status: "running", Host: "shop-maindb-rw", Port: 5432,
 		CPU: "250m", Memory: "512Mi", Storage: "10Gi",
@@ -80,13 +80,13 @@ func TestDatabase_CreateWaitsForANameStillBeingTornDown(t *testing.T) {
 	resource.UnitTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{{
-			Config: `resource "fpcloud_database" "main" {
+			Config: `resource "fpcloud_instance" "main" {
   project    = "proj-1"
   name       = "maindb"
 }`,
-			Check: resource.TestCheckResourceAttr("fpcloud_database.main", "id", "db-1"),
+			Check: resource.TestCheckResourceAttr("fpcloud_instance.main", "id", "db-1"),
 		}},
-		// The stub never lets the database go: the destroy has to have
+		// The stub never lets the instance go: the destroy has to have
 		// returned on the accepted delete for the test to end.
 		CheckDestroy: func(*terraform.State) error { return nil },
 	})
@@ -97,6 +97,6 @@ func TestDatabase_CreateWaitsForANameStillBeingTornDown(t *testing.T) {
 		t.Fatalf("the create is retried while the name is held: got %d creates, want 3", stub.creates)
 	}
 	if !stub.deleted {
-		t.Fatal("the destroy never deleted the database")
+		t.Fatal("the destroy never deleted the instance")
 	}
 }

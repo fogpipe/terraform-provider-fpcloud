@@ -131,7 +131,7 @@ func (r *JobResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *
 				Required:    true,
 			},
 			"timezone": schema.StringAttribute{
-				Description: "tz database name the schedule is read in, e.g. \"Europe/Stockholm\". " +
+				Description: "tz instance name the schedule is read in, e.g. \"Europe/Stockholm\". " +
 					"Defaults to UTC — set it for wall-clock schedules that must survive daylight saving.",
 				Optional: true,
 				Computed: true,

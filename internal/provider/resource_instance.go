@@ -2,6 +2,7 @@ package provider
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"time"
 
@@ -17,32 +18,32 @@ import (
 )
 
 var (
-	_ resource.Resource                 = &DatabaseResource{}
-	_ resource.ResourceWithConfigure    = &DatabaseResource{}
-	_ resource.ResourceWithImportState  = &DatabaseResource{}
-	_ resource.ResourceWithModifyPlan   = &DatabaseResource{}
-	_ resource.ResourceWithUpgradeState = &DatabaseResource{}
+	_ resource.Resource                = &InstanceResource{}
+	_ resource.ResourceWithConfigure   = &InstanceResource{}
+	_ resource.ResourceWithImportState = &InstanceResource{}
+	_ resource.ResourceWithModifyPlan  = &InstanceResource{}
+	_ resource.ResourceWithMoveState   = &InstanceResource{}
 )
 
-// NewDatabaseResource returns a new database resource.
-func NewDatabaseResource() resource.Resource {
-	return &DatabaseResource{}
+// NewInstanceResource returns a new instance resource.
+func NewInstanceResource() resource.Resource {
+	return &InstanceResource{}
 }
 
-// DatabaseResource defines the resource implementation.
-type DatabaseResource struct {
+// InstanceResource defines the resource implementation.
+type InstanceResource struct {
 	client *providerData
 }
 
-// DatabaseBackupModel describes the backup configuration block.
-type DatabaseBackupModel struct {
+// InstanceBackupModel describes the backup configuration block.
+type InstanceBackupModel struct {
 	Enabled   types.Bool   `tfsdk:"enabled"`
 	Schedule  types.String `tfsdk:"schedule"`
 	Retention types.String `tfsdk:"retention"`
 }
 
-// DatabaseResourceModel describes the resource data model.
-type DatabaseResourceModel struct {
+// InstanceResourceModel describes the resource data model.
+type InstanceResourceModel struct {
 	ID          types.String `tfsdk:"id"`
 	Project     types.String `tfsdk:"project"`
 	ProjectID   types.String `tfsdk:"project_id"`
@@ -63,36 +64,35 @@ type DatabaseResourceModel struct {
 	// PasswordRotation is a value of the practitioner's choosing; changing it
 	// is the request to rotate (fogpipe/cloud-workspace#297). The resource
 	// carries no password (ADR-281): an app has it through the mounted owner
-	// secret, and a person reads a live one with `fpcloud db connect`.
+	// secret, and a person reads a live one with `fpcloud instance connect`.
 	PasswordRotation types.String         `tfsdk:"password_rotation"`
 	CreatedAt        types.String         `tfsdk:"created_at"`
-	Backup           *DatabaseBackupModel `tfsdk:"backup"`
+	Backup           *InstanceBackupModel `tfsdk:"backup"`
 }
 
-func (r *DatabaseResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
-	resp.TypeName = req.ProviderTypeName + "_database"
+func (r *InstanceResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
+	resp.TypeName = req.ProviderTypeName + "_instance"
 }
 
-func (r *DatabaseResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+func (r *InstanceResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manages a Fogpipe managed database.",
-		Version:     1,
+		Description: "Manages a Fogpipe managed instance. It was `fpcloud_database`: a `moved` block from that address keeps the instance.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
-				Description: "The unique identifier of the database.",
+				Description: "The unique identifier of the instance.",
 				Computed:    true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
 			"project": schema.StringAttribute{
-				Description: "The project, by name or id, this database belongs to. It records the " +
+				Description: "The project, by name or id, this instance belongs to. It records the " +
 					"reference as written: another spelling of the same project changes nothing, and only " +
-					"a different project forces a new database.",
+					"a different project forces a new instance.",
 				Required: true,
 			},
 			"project_id": schema.StringAttribute{
-				Description: "The project's id. This is what a plan compares: the database is replaced " +
+				Description: "The project's id. This is what a plan compares: the instance is replaced " +
 					"when it changes, never when `project` is merely spelled differently.",
 				Computed: true,
 				PlanModifiers: []planmodifier.String{
@@ -100,7 +100,7 @@ func (r *DatabaseResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 				},
 			},
 			"name": schema.StringAttribute{
-				Description: "The name of the database.",
+				Description: "The name of the instance.",
 				Required:    true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
@@ -115,7 +115,7 @@ func (r *DatabaseResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 				},
 			},
 			"engine": schema.StringAttribute{
-				Description: "The database engine (e.g. postgres).",
+				Description: "The instance engine (e.g. postgres).",
 				Optional:    true,
 				Computed:    true,
 				Default:     stringdefault.StaticString("postgres"),
@@ -126,7 +126,7 @@ func (r *DatabaseResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 			// Left unset the server states the major, the same way the CLI and the
 			// console do. A default pinned here overrode that silently.
 			"version": schema.StringAttribute{
-				Description: "The database engine major version (e.g. \"18\"). Omit to take the platform's " +
+				Description: "The instance engine major version (e.g. \"18\"). Omit to take the platform's " +
 					"current default. Mutable: raising it triggers an in-place major-version upgrade " +
 					"(forward-only; the API rejects downgrades).",
 				Optional: true,
@@ -135,7 +135,7 @@ func (r *DatabaseResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			// cpu/memory/storage keep server-matching defaults so a database
+			// cpu/memory/storage keep server-matching defaults so an instance
 			// declared without a size still plans as a size. All four are
 			// echoed by the API, read from the live cluster, so a change made
 			// outside Terraform shows up as drift on the next plan.
@@ -159,59 +159,59 @@ func (r *DatabaseResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 				Default:  stringdefault.StaticString("10Gi"),
 			},
 			"pooler": schema.BoolAttribute{
-				Description: "Whether a PgBouncer connection pooler is provisioned. It is reached at an address of its own, which `fpcloud db get` shows as the pool address; never build it from `host`. Mutable in place.",
+				Description: "Whether a PgBouncer connection pooler is provisioned. It is reached at an address of its own, which `fpcloud instance get` shows as the pool address; never build it from `host`. Mutable in place.",
 				Optional:    true,
 				Computed:    true,
 				Default:     booldefault.StaticBool(false),
 			},
 			"status": schema.StringAttribute{
-				Description: "Where the database stands: `provisioning` until it is ready for the first time, " +
+				Description: "Where the instance stands: `provisioning` until it is ready for the first time, " +
 					"`running`, `degraded` when the platform has not been managing it for longer than a " +
-					"switchover or a restart takes (it may still be serving; `fpcloud db get` says why), " +
+					"switchover or a restart takes (it may still be serving; `fpcloud instance get` says why), " +
 					"`unknown` when its state could not be read just now, `deleting`.",
 				Computed: true,
 			},
 			"host": schema.StringAttribute{
-				Description: "Cluster-internal hostname of the database's primary. Not reachable from " +
+				Description: "Cluster-internal hostname of the instance's primary. Not reachable from " +
 					"outside the cluster — an app in the same project references `secrets[\"url\"]`, and " +
-					"`fpcloud db connect` tunnels in from a workstation.",
+					"`fpcloud instance connect` tunnels in from a workstation.",
 				Computed: true,
 			},
 			"read_host": schema.StringAttribute{
-				Description: "Cluster-internal hostname of the database's REPLICA, an address of the database's own, on the same `port` and with the same credential — a replica is not a second identity. Every managed database has one: its replica is included. **Reads here can be stale**: replication is asynchronous, so a read-your-own-write can miss; send anything that must see everything committed so far to `host`. Empty when the platform cannot derive a replica endpoint for the database, which means there is none — never fall back to `host` under this name.",
+				Description: "Cluster-internal hostname of the instance's REPLICA, an address of the instance's own, on the same `port` and with the same credential — a replica is not a second identity. Every managed instance has one: its replica is included. **Reads here can be stale**: replication is asynchronous, so a read-your-own-write can miss; send anything that must see everything committed so far to `host`. Empty when the platform cannot derive a replica endpoint for the instance, which means there is none — never fall back to `host` under this name.",
 				Computed:    true,
 			},
 			"pool_host": schema.StringAttribute{
-				Description: "Cluster-internal hostname of the database's pooler, PgBouncer in front of the primary, an address of the database's own, on the same `port` and with the same credential. Empty while `pooler` is false. It pools per transaction, so a session that needs prepared statements, LISTEN or an advisory lock connects to `host`.",
+				Description: "Cluster-internal hostname of the instance's pooler, PgBouncer in front of the primary, an address of the instance's own, on the same `port` and with the same credential. Empty while `pooler` is false. It pools per transaction, so a session that needs prepared statements, LISTEN or an advisory lock connects to `host`.",
 				Computed:    true,
 			},
 			"port": schema.Int64Attribute{
-				Description: "The database port.",
+				Description: "The instance port.",
 				Computed:    true,
 			},
 			"secrets": schema.MapAttribute{
 				ElementType: types.StringType,
-				Description: "Names of the project secrets holding this database's credential, by part: " +
+				Description: "Names of the project secrets holding this instance's credential, by part: " +
 					"`url` is `<name>-owner`, the owner connection URL; `password` is `<name>-owner-password`. " +
-					"Created with the database, rewritten together by a rotation. Reference one from the app's " +
-					"env (fpcloud_app's `secret_env`, `DATABASE_URL = { secret = fpcloud_database.x.secrets[\"url\"] }`) " +
-					"to hand the app the database. The read replica is the same credential at `read_host`.",
+					"Created with the instance, rewritten together by a rotation. Reference one from the app's " +
+					"env (fpcloud_app's `secret_env`, `DATABASE_URL = { secret = fpcloud_instance.x.secrets[\"url\"] }`) " +
+					"to hand the app the instance. The read replica is the same credential at `read_host`.",
 				Computed: true,
 			},
 			"password_rotation": schema.StringAttribute{
-				Description: "Change this value to rotate the database password — any string of your choosing, " +
-					"a date or a counter. The platform issues a new password, waits for the database to accept it, " +
+				Description: "Change this value to rotate the instance password — any string of your choosing, " +
+					"a date or a counter. The platform issues a new password, waits for the instance to accept it, " +
 					"and rolls every app referencing `secrets[\"url\"]` or `secrets[\"password\"]` onto it; the old one stops authenticating new " +
 					"connections. The resource carries no password: an app has it through the referenced secret, and " +
-					"`fpcloud db connect` reads a live credential.",
+					"`fpcloud instance connect` reads a live credential.",
 				Optional: true,
 			},
 			"created_at": schema.StringAttribute{
-				Description: "The time the database was created.",
+				Description: "The time the instance was created.",
 				Computed:    true,
 			},
 			"backup": schema.SingleNestedAttribute{
-				Description: "Backup configuration for the database.",
+				Description: "Backup configuration for the instance.",
 				Optional:    true,
 				Attributes: map[string]schema.Attribute{
 					"enabled": schema.BoolAttribute{
@@ -236,7 +236,7 @@ func (r *DatabaseResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 	}
 }
 
-func (r *DatabaseResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
+func (r *InstanceResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	if req.ProviderData == nil {
 		return
 	}
@@ -251,8 +251,8 @@ func (r *DatabaseResource) Configure(_ context.Context, req resource.ConfigureRe
 	r.client = c
 }
 
-func (r *DatabaseResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	var plan DatabaseResourceModel
+func (r *InstanceResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	var plan InstanceResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -262,9 +262,9 @@ func (r *DatabaseResource) Create(ctx context.Context, req resource.CreateReques
 		return
 	}
 
-	// cpu/memory/storage/pooler are accepted by CreateDatabase; the server applies
+	// cpu/memory/storage/pooler are accepted by CreateInstance; the server applies
 	// its defaults for any left unset.
-	apiReq := client.CreateDatabaseRequest{
+	apiReq := client.CreateInstanceRequest{
 		Name:        plan.Name.ValueString(),
 		DisplayName: plan.DisplayName.ValueString(),
 		Engine:      plan.Engine.ValueString(),
@@ -274,25 +274,25 @@ func (r *DatabaseResource) Create(ctx context.Context, req resource.CreateReques
 		Storage:     plan.Storage.ValueString(),
 		Pooler:      plan.Pooler.ValueBool(),
 	}
-	db, err := createWaitingForName(ctx, "DATABASE_TEARING_DOWN", func(ctx context.Context) (*client.Database, error) {
-		return r.client.CreateDatabase(ctx, inProject, apiReq)
+	db, err := createWaitingForName(ctx, "INSTANCE_TEARING_DOWN", func(ctx context.Context) (*client.Instance, error) {
+		return r.client.CreateInstance(ctx, inProject, apiReq)
 	})
 	if err != nil {
-		resp.Diagnostics.AddError("Error creating database", err.Error())
+		resp.Diagnostics.AddError("Error creating instance", err.Error())
 		return
 	}
 
-	// A dependent resource is entitled to a database it can use, and depends_on
-	// is satisfied by this create returning — so it returns when the database is
+	// A dependent resource is entitled to an instance it can use, and depends_on
+	// is satisfied by this create returning — so it returns when the instance is
 	// running, not when its row exists.
-	if ready, werr := awaitDatabaseRunning(ctx, r.client.Client, db.ID); werr != nil {
-		resp.Diagnostics.AddError("Error waiting for the database", werr.Error())
+	if ready, werr := awaitInstanceRunning(ctx, r.client.Client, db.ID); werr != nil {
+		resp.Diagnostics.AddError("Error waiting for the instance", werr.Error())
 		return
 	} else if ready != nil {
 		db = ready
 	}
 
-	mapDatabaseToState(db, &plan)
+	mapInstanceToState(db, &plan)
 
 	// Configure backup if specified.
 	if plan.Backup != nil && plan.Backup.Enabled.ValueBool() {
@@ -305,24 +305,24 @@ func (r *DatabaseResource) Create(ctx context.Context, req resource.CreateReques
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
-func (r *DatabaseResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
-	var state DatabaseResourceModel
+func (r *InstanceResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	var state InstanceResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	db, err := r.client.GetDatabase(ctx, state.ID.ValueString())
+	db, err := r.client.GetInstance(ctx, state.ID.ValueString())
 	if err != nil {
 		// If the resource is not found, remove it from state.
 		if apiErr, ok := err.(*client.APIError); ok && apiErr.StatusCode == 404 {
 			resp.State.RemoveResource(ctx)
 			return
 		}
-		resp.Diagnostics.AddError("Error reading database", err.Error())
+		resp.Diagnostics.AddError("Error reading instance", err.Error())
 		return
 	}
-	// A database whose delete has been accepted is gone too: it is out of
+	// An instance whose delete has been accepted is gone too: it is out of
 	// every list and refuses writes, and nothing brings it back. A plan then
 	// creates it again, and that create waits for the name
 	// (createWaitingForName).
@@ -331,13 +331,13 @@ func (r *DatabaseResource) Read(ctx context.Context, req resource.ReadRequest, r
 		return
 	}
 
-	mapDatabaseToState(db, &state)
+	mapInstanceToState(db, &state)
 
 	// Read backup config if the backup block is set in state.
 	if state.Backup != nil {
 		backupConfig, err := r.client.GetBackupConfig(ctx, state.ID.ValueString())
 		if err == nil {
-			state.Backup = &DatabaseBackupModel{
+			state.Backup = &InstanceBackupModel{
 				Enabled:   types.BoolValue(backupConfig.Enabled),
 				Schedule:  types.StringValue(backupConfig.Schedule),
 				Retention: types.StringValue(backupConfig.Retention),
@@ -350,43 +350,43 @@ func (r *DatabaseResource) Read(ctx context.Context, req resource.ReadRequest, r
 
 // ModifyPlan decides whether a changed `project` is a different project; see
 // referenceKind.plan.
-func (r *DatabaseResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
+func (r *InstanceResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
 	planReferences(ctx, r.client, req, resp, projectReference)
 }
 
-func (r *DatabaseResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+func (r *InstanceResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
 	if respellInPlace(ctx, req, resp, projectReference) {
 		return
 	}
-	var plan, state DatabaseResourceModel
+	var plan, state InstanceResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	// Reconcile the mutable spec via PATCH /databases/{id} with the whole
-	// desired spec (databaseUpdateReq). version is always sent and is
+	// Reconcile the mutable spec via PATCH /instances/{id} with the whole
+	// desired spec (instanceUpdateReq). version is always sent and is
 	// forward-only server-side, so an unchanged value is accepted.
-	db, err := r.client.UpdateDatabase(ctx, state.ID.ValueString(), databaseUpdateReq(&plan))
+	db, err := r.client.UpdateInstance(ctx, state.ID.ValueString(), instanceUpdateReq(&plan))
 	if err != nil {
-		resp.Diagnostics.AddError("Error updating database", err.Error())
+		resp.Diagnostics.AddError("Error updating instance", err.Error())
 		return
 	}
-	mapDatabaseToState(db, &plan)
+	mapInstanceToState(db, &plan)
 
 	// A changed rotation value is the request to rotate (#297): the platform
 	// issues the new password, waits for the role to carry it and rolls every
 	// app referencing the owner secret before answering. Nothing of it reaches
 	// state: the resource carries no password (ADR-281), and the answer is the
-	// database as a read returns it.
+	// instance as a read returns it.
 	if rotationRequested(state.PasswordRotation, plan.PasswordRotation) {
-		rotated, err := r.client.RotateDatabasePassword(ctx, state.ID.ValueString())
+		rotated, err := r.client.RotateInstancePassword(ctx, state.ID.ValueString())
 		if err != nil {
-			resp.Diagnostics.AddError("Error rotating database password", err.Error())
+			resp.Diagnostics.AddError("Error rotating instance password", err.Error())
 			return
 		}
-		mapDatabaseToState(rotated, &plan)
+		mapInstanceToState(rotated, &plan)
 	}
 
 	// Reconcile backup config toward the desired state (idempotent).
@@ -408,7 +408,7 @@ func (r *DatabaseResource) Update(ctx context.Context, req resource.UpdateReques
 // schedule or retention left out of the block is unknown at plan time, stays
 // off the wire so the platform keeps or defaults it, and is read back into
 // state by Read.
-func backupConfigChange(backup *DatabaseBackupModel) client.UpdateBackupConfigRequest {
+func backupConfigChange(backup *InstanceBackupModel) client.UpdateBackupConfigRequest {
 	enabled := backup.Enabled.ValueBool()
 	req := client.UpdateBackupConfigRequest{Enabled: &enabled}
 	if !backup.Schedule.IsUnknown() && !backup.Schedule.IsNull() {
@@ -432,42 +432,42 @@ func rotationRequested(prev, next types.String) bool {
 	return prev.IsNull() || prev.ValueString() != next.ValueString()
 }
 
-// ImportState imports a database by its id. Read rebuilds everything from the
+// ImportState imports an instance by its id. Read rebuilds everything from the
 // API: the resource carries no credential (ADR-281), so an import is whole.
-func (r *DatabaseResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+func (r *InstanceResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
 	resource.ImportStatePassthroughID(ctx, path.Root("id"), req, resp)
 }
 
-func (r *DatabaseResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	var state DatabaseResourceModel
+func (r *InstanceResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var state InstanceResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	if _, err := r.client.DeleteDatabase(ctx, state.ID.ValueString()); err != nil {
+	if _, err := r.client.DeleteInstance(ctx, state.ID.ValueString()); err != nil {
 		// Ignore 404 — already deleted.
 		if apiErr, ok := err.(*client.APIError); ok && apiErr.StatusCode == 404 {
 			return
 		}
-		resp.Diagnostics.AddError("Error deleting database", err.Error())
+		resp.Diagnostics.AddError("Error deleting instance", err.Error())
 		return
 	}
 
-	// The API accepts the deletion and tears the database down behind it, and
-	// from that moment the database is out of every list and refuses writes,
+	// The API accepts the deletion and tears the instance down behind it, and
+	// from that moment the instance is out of every list and refuses writes,
 	// so it is gone as far as this configuration can tell. The teardown still
 	// holds the name until every instance has stopped; a create under it waits
 	// for that (createWaitingForName), so a destroy does not have to.
 }
 
-// databaseUpdateReq builds the full PATCH body from the planned model. The API
+// instanceUpdateReq builds the full PATCH body from the planned model. The API
 // accepts a partial patch and leaves out what a patch omits, but Terraform's
 // job is to assert the whole desired spec, so every field the plan knows is
 // sent — which is all of them, since each is Optional+Computed with a default.
-func databaseUpdateReq(plan *DatabaseResourceModel) client.UpdateDatabaseRequest {
+func instanceUpdateReq(plan *InstanceResourceModel) client.UpdateInstanceRequest {
 	pooler := plan.Pooler.ValueBool()
-	req := client.UpdateDatabaseRequest{
+	req := client.UpdateInstanceRequest{
 		DisplayName: plan.DisplayName.ValueString(),
 		CPU:         plan.CPU.ValueString(),
 		Memory:      plan.Memory.ValueString(),
@@ -478,8 +478,8 @@ func databaseUpdateReq(plan *DatabaseResourceModel) client.UpdateDatabaseRequest
 	return req
 }
 
-// mapDatabaseToState maps an API Database response to the Terraform state model.
-func mapDatabaseToState(db *client.Database, state *DatabaseResourceModel) {
+// mapInstanceToState maps an API Instance response to the Terraform state model.
+func mapInstanceToState(db *client.Instance, state *InstanceResourceModel) {
 	state.ID = types.StringValue(db.ID)
 	setProjectReference(&state.Project, &state.ProjectID, db.ProjectID)
 	state.Name = types.StringValue(db.Name)
@@ -491,7 +491,7 @@ func mapDatabaseToState(db *client.Database, state *DatabaseResourceModel) {
 	state.CreatedAt = types.StringValue(db.CreatedAt.Format("2006-01-02T15:04:05Z07:00"))
 	// The size comes back from the live cluster, so it is the one thing that
 	// can report a change made outside Terraform. A response that omits it
-	// means the cluster could not be read, not that the database has no size —
+	// means the cluster could not be read, not that the instance has no size —
 	// keep what we knew rather than planning a resize off a blank.
 	if db.CPU != "" {
 		state.CPU = types.StringValue(db.CPU)
@@ -507,7 +507,7 @@ func mapDatabaseToState(db *client.Database, state *DatabaseResourceModel) {
 	// `connection_string` field that the API has never emitted, so host, port and
 	// username silently resolved to "" on every read.
 	state.Host = types.StringValue(db.Host)
-	// Empty means the database has no derivable replica endpoint, and is carried
+	// Empty means the instance has no derivable replica endpoint, and is carried
 	// through as empty rather than falling back to Host: a config wiring this into
 	// an app would otherwise send stale-tolerant reads to the primary while the
 	// attribute claimed a replica served them (fogpipe/cloud-workspace#862).
@@ -517,20 +517,20 @@ func mapDatabaseToState(db *client.Database, state *DatabaseResourceModel) {
 	state.Port = types.Int64Value(int64(db.Port))
 }
 
-// UpgradeState moves a state written against schema version 0, which held the
-// project in `project_id` as the id the API answered, to `project`, as
-// written, beside the computed `project_id`.
-func (r *DatabaseResource) UpgradeState(context.Context) map[int64]resource.StateUpgrader {
-	return map[int64]resource.StateUpgrader{
-		0: rawStateUpgrader(r, "database", moveReference("project_id", projectReference)),
-	}
+func (r *InstanceResource) MoveState(context.Context) []resource.StateMover {
+	return []resource.StateMover{rawStateMover(r, "fpcloud_database", func(version int64) []func(map[string]json.RawMessage) error {
+		if version == 0 {
+			return []func(map[string]json.RawMessage) error{moveReference("project_id", projectReference)}
+		}
+		return nil
+	})}
 }
 
-// awaitDatabaseRunning blocks until the database leaves provisioning.
-func awaitDatabaseRunning(ctx context.Context, c *client.Client, id string) (*client.Database, error) {
+// awaitInstanceRunning blocks until the instance leaves provisioning.
+func awaitInstanceRunning(ctx context.Context, c *client.Client, id string) (*client.Instance, error) {
 	deadline := time.Now().Add(20 * time.Minute)
 	for {
-		db, err := c.GetDatabase(ctx, id)
+		db, err := c.GetInstance(ctx, id)
 		if err != nil {
 			return nil, err
 		}
@@ -538,12 +538,12 @@ func awaitDatabaseRunning(ctx context.Context, c *client.Client, id string) (*cl
 		// Unknown is a read that could not ask, which is not an arrival.
 		case "provisioning", "unknown", "":
 		case "deleting":
-			return nil, fmt.Errorf("the database was deleted while it was being created; `fpcloud db get %s` has its state", id)
+			return nil, fmt.Errorf("the instance was deleted while it was being created; `fpcloud instance get %s` has its state", id)
 		default:
 			return db, nil
 		}
 		if time.Now().After(deadline) {
-			return nil, fmt.Errorf("timed out waiting for the database to finish provisioning; `fpcloud db get %s` has its state", id)
+			return nil, fmt.Errorf("timed out waiting for the instance to finish provisioning; `fpcloud instance get %s` has its state", id)
 		}
 		select {
 		case <-ctx.Done():

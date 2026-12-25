@@ -9,15 +9,15 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-var _ datasource.DataSource = &DatabaseDataSource{}
+var _ datasource.DataSource = &InstanceDataSource{}
 
-// DatabaseDataSource defines the data source implementation.
-type DatabaseDataSource struct {
+// InstanceDataSource defines the data source implementation.
+type InstanceDataSource struct {
 	client *providerData
 }
 
-// DatabaseDataSourceModel describes the data source data model.
-type DatabaseDataSourceModel struct {
+// InstanceDataSourceModel describes the data source data model.
+type InstanceDataSourceModel struct {
 	ID          types.String `tfsdk:"id"`
 	ProjectID   types.String `tfsdk:"project_id"`
 	Name        types.String `tfsdk:"name"`
@@ -35,29 +35,29 @@ type DatabaseDataSourceModel struct {
 	CreatedAt   types.String `tfsdk:"created_at"`
 }
 
-// NewDatabaseDataSource returns a new DatabaseDataSource.
-func NewDatabaseDataSource() datasource.DataSource {
-	return &DatabaseDataSource{}
+// NewInstanceDataSource returns a new InstanceDataSource.
+func NewInstanceDataSource() datasource.DataSource {
+	return &InstanceDataSource{}
 }
 
-func (d *DatabaseDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
-	resp.TypeName = req.ProviderTypeName + "_database"
+func (d *InstanceDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
+	resp.TypeName = req.ProviderTypeName + "_instance"
 }
 
-func (d *DatabaseDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
+func (d *InstanceDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Use this data source to read a Fogpipe managed database by ID.",
+		Description: "Use this data source to read a Fogpipe managed instance by ID.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
-				Description: "The database ID.",
+				Description: "The instance ID.",
 				Required:    true,
 			},
 			"project_id": schema.StringAttribute{
-				Description: "The ID of the project this database belongs to.",
+				Description: "The ID of the project this instance belongs to.",
 				Computed:    true,
 			},
 			"name": schema.StringAttribute{
-				Description: "The database name.",
+				Description: "The instance name.",
 				Computed:    true,
 			},
 			"display_name": schema.StringAttribute{
@@ -65,59 +65,59 @@ func (d *DatabaseDataSource) Schema(_ context.Context, _ datasource.SchemaReques
 				Computed:    true,
 			},
 			"engine": schema.StringAttribute{
-				Description: "The database engine (e.g. postgres).",
+				Description: "The instance engine (e.g. postgres).",
 				Computed:    true,
 			},
 			"version": schema.StringAttribute{
-				Description: "The database engine version.",
+				Description: "The instance engine version.",
 				Computed:    true,
 			},
 			"status": schema.StringAttribute{
-				Description: "Where the database stands: `provisioning`, `running`, `degraded` when the platform " +
+				Description: "Where the instance stands: `provisioning`, `running`, `degraded` when the platform " +
 					"has not been managing it for longer than a switchover or a restart takes, `unknown` when " +
 					"its state could not be read just now, `deleting`.",
 				Computed: true,
 			},
 			// The size is read from the live cluster, so it reports what the
-			// database actually runs under, whoever last changed it.
+			// instance actually runs under, whoever last changed it.
 			"cpu": schema.StringAttribute{
-				Description: "CPU request/limit the database runs under (e.g. \"500m\").",
+				Description: "CPU request/limit the instance runs under (e.g. \"500m\").",
 				Computed:    true,
 			},
 			"memory": schema.StringAttribute{
-				Description: "Memory request/limit the database runs under (e.g. \"2Gi\").",
+				Description: "Memory request/limit the instance runs under (e.g. \"2Gi\").",
 				Computed:    true,
 			},
 			"storage": schema.StringAttribute{
-				Description: "Persistent volume size the database runs under (e.g. \"10Gi\").",
+				Description: "Persistent volume size the instance runs under (e.g. \"10Gi\").",
 				Computed:    true,
 			},
 			"host": schema.StringAttribute{
-				Description: "Cluster-internal hostname of the database's primary. Not reachable from " +
+				Description: "Cluster-internal hostname of the instance's primary. Not reachable from " +
 					"outside the cluster.",
 				Computed: true,
 			},
 			"read_host": schema.StringAttribute{
-				Description: "Cluster-internal hostname of the database's REPLICA, an address of the database's own, on the same `port` and with the same credential — a replica is not a second identity. Every managed database has one: its replica is included. **Reads here can be stale**: replication is asynchronous, so a read-your-own-write can miss; send anything that must see everything committed so far to `host`. Empty when the platform cannot derive a replica endpoint for the database, which means there is none — never fall back to `host` under this name.",
+				Description: "Cluster-internal hostname of the instance's REPLICA, an address of the instance's own, on the same `port` and with the same credential — a replica is not a second identity. Every managed instance has one: its replica is included. **Reads here can be stale**: replication is asynchronous, so a read-your-own-write can miss; send anything that must see everything committed so far to `host`. Empty when the platform cannot derive a replica endpoint for the instance, which means there is none — never fall back to `host` under this name.",
 				Computed:    true,
 			},
 			"pool_host": schema.StringAttribute{
-				Description: "Cluster-internal hostname of the database's pooler, PgBouncer in front of the primary, an address of the database's own, on the same `port` and with the same credential. Empty while the pooler is off.",
+				Description: "Cluster-internal hostname of the instance's pooler, PgBouncer in front of the primary, an address of the instance's own, on the same `port` and with the same credential. Empty while the pooler is off.",
 				Computed:    true,
 			},
 			"port": schema.Int64Attribute{
-				Description: "The database port.",
+				Description: "The instance port.",
 				Computed:    true,
 			},
 			"created_at": schema.StringAttribute{
-				Description: "The creation timestamp of the database.",
+				Description: "The creation timestamp of the instance.",
 				Computed:    true,
 			},
 		},
 	}
 }
 
-func (d *DatabaseDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
+func (d *InstanceDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
 	if req.ProviderData == nil {
 		return
 	}
@@ -134,18 +134,18 @@ func (d *DatabaseDataSource) Configure(_ context.Context, req datasource.Configu
 	d.client = c
 }
 
-func (d *DatabaseDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
-	var data DatabaseDataSourceModel
+func (d *InstanceDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
+	var data InstanceDataSourceModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	db, err := d.client.GetDatabase(ctx, data.ID.ValueString())
+	db, err := d.client.GetInstance(ctx, data.ID.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError(
-			"Unable to Read Database",
-			fmt.Sprintf("Could not read database ID %s: %s", data.ID.ValueString(), err),
+			"Unable to Read Instance",
+			fmt.Sprintf("Could not read instance ID %s: %s", data.ID.ValueString(), err),
 		)
 		return
 	}
@@ -164,7 +164,7 @@ func (d *DatabaseDataSource) Read(ctx context.Context, req datasource.ReadReques
 	// These are on the API response and always were; they used to be hardcoded
 	// empty here, with a comment asserting the API did not expose them.
 	data.Host = types.StringValue(db.Host)
-	// Empty means the database has no derivable replica endpoint, and is carried
+	// Empty means the instance has no derivable replica endpoint, and is carried
 	// through as empty rather than falling back to Host: a config wiring this into
 	// an app would otherwise send stale-tolerant reads to the primary while the
 	// attribute claimed a replica served them (fogpipe/cloud-workspace#862).

@@ -16,18 +16,18 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
 
-// fakeReferenceAPI is the part of the API an app, a database, a secret and a
+// fakeReferenceAPI is the part of the API an app, an instance, a secret and a
 // job touch, resolving a project or an organization by name or id at the route
 // boundary, as the platform's router does, and answering with ids.
 type fakeReferenceAPI struct {
 	mu        sync.Mutex
 	seq       int
 	apps      map[string]*client.App
-	databases map[string]*client.Database
+	instances map[string]*client.Instance
 	secrets   map[string]*client.Secret
 	jobs      map[string]*client.Job
 	// writes counts every request that changes what an existing app,
-	// database or secret holds. Creates and deletes are not writes.
+	// instance or secret holds. Creates and deletes are not writes.
 	writes int
 }
 
@@ -45,7 +45,7 @@ func startFakeReferenceAPI(t *testing.T) *fakeReferenceAPI {
 	terraformBinary(t)
 	api := &fakeReferenceAPI{
 		apps:      map[string]*client.App{},
-		databases: map[string]*client.Database{},
+		instances: map[string]*client.Instance{},
 		secrets:   map[string]*client.Secret{},
 		jobs:      map[string]*client.Job{},
 	}
@@ -128,13 +128,13 @@ func (f *fakeReferenceAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			CreatedAt: stamp, UpdatedAt: stamp}
 		f.apps[app.ID] = app
 		answer(http.StatusCreated, app)
-	case scope == "project" && r.Method == http.MethodPost && r.URL.Path == "/databases":
-		var req client.CreateDatabaseRequest
+	case scope == "project" && r.Method == http.MethodPost && r.URL.Path == "/instances":
+		var req client.CreateInstanceRequest
 		_ = json.NewDecoder(r.Body).Decode(&req)
-		db := &client.Database{ID: next("db"), ProjectID: scopeID, Name: req.Name, DisplayName: req.Name,
+		db := &client.Instance{ID: next("db"), ProjectID: scopeID, Name: req.Name, DisplayName: req.Name,
 			Engine: "postgres", Version: "18", Status: "running", Host: req.Name + "-rw", Port: 5432,
 			CPU: "250m", Memory: "512Mi", Storage: "10Gi", CreatedAt: stamp, UpdatedAt: stamp}
-		f.databases[db.ID] = db
+		f.instances[db.ID] = db
 		answer(http.StatusCreated, db)
 	case scope == "project" && r.Method == http.MethodGet && r.URL.Path == "/apps":
 		apps := []*client.App{}
@@ -174,16 +174,16 @@ func (f *fakeReferenceAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.secrets[sec.ID] = sec
 		answer(http.StatusCreated, sec)
 
-	case kind == "apps" && f.apps[id] == nil, kind == "databases" && f.databases[id] == nil,
+	case kind == "apps" && f.apps[id] == nil, kind == "instances" && f.instances[id] == nil,
 		kind == "secrets" && f.secrets[id] == nil, kind == "jobs" && f.jobs[id] == nil:
 		missing()
 	case kind == "apps" && sub == "deployments":
 		answer(http.StatusOK, []client.Deployment{})
-	case r.Method == http.MethodDelete && sub == "" && kind == "databases":
-		// A database's delete is accepted and answered with the database.
-		db := *f.databases[id]
+	case r.Method == http.MethodDelete && sub == "" && kind == "instances":
+		// An instance's delete is accepted and answered with the instance.
+		db := *f.instances[id]
 		db.Status = "deleting"
-		delete(f.databases, id)
+		delete(f.instances, id)
 		answer(http.StatusAccepted, db)
 	case r.Method == http.MethodDelete && sub == "":
 		delete(f.apps, id)
@@ -197,8 +197,8 @@ func (f *fakeReferenceAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		switch kind {
 		case "apps":
 			answer(http.StatusOK, f.apps[id])
-		case "databases":
-			answer(http.StatusOK, f.databases[id])
+		case "instances":
+			answer(http.StatusOK, f.instances[id])
 		case "secrets":
 			answer(http.StatusOK, f.secrets[id])
 		case "jobs":
@@ -316,31 +316,31 @@ resource "fpcloud_app" "web" {
 	})
 }
 
-const projectDatabase = `
-resource "fpcloud_database" "main" {
+const projectInstance = `
+resource "fpcloud_instance" "main" {
   project = %q
   name    = "maindb"
 }`
 
-// A database replaced because its project was spelled by name is a database
+// An instance replaced because its project was spelled by name is an instance
 // whose data is gone, so the same holds for it as for an app.
-func TestDatabase_ProjectByName(t *testing.T) {
+func TestInstance_ProjectByName(t *testing.T) {
 	api := startFakeReferenceAPI(t)
-	name := "fpcloud_database.main"
+	name := "fpcloud_instance.main"
 	resource.UnitTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
-				Config: fmt.Sprintf(projectDatabase, "demo"),
+				Config: fmt.Sprintf(projectInstance, "demo"),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(name, "project", "demo"),
 					resource.TestCheckResourceAttr(name, "project_id", "proj-1"),
 				),
 			},
 			{
-				// The update in place sends nothing: a database's update is
+				// The update in place sends nothing: an instance's update is
 				// a whole-spec PATCH, and there is nothing to change.
-				Config: fmt.Sprintf(projectDatabase, "proj-1"),
+				Config: fmt.Sprintf(projectInstance, "proj-1"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(name, plancheck.ResourceActionUpdate)},
 				},
@@ -352,37 +352,37 @@ func TestDatabase_ProjectByName(t *testing.T) {
 				),
 			},
 			{
-				Config: fmt.Sprintf(projectDatabase, "other"),
+				Config: fmt.Sprintf(projectInstance, "other"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(name, plancheck.ResourceActionDestroyBeforeCreate)},
 				},
 				Check: resource.TestCheckResourceAttr(name, "project_id", "proj-2"),
 			},
 			{
-				Config:      fmt.Sprintf(projectDatabase, "nowhere"),
+				Config:      fmt.Sprintf(projectInstance, "nowhere"),
 				ExpectError: regexp.MustCompile(`Error resolving project`),
 			},
 		},
 	})
 }
 
-// A database's state from schema version 0 upgrades as an app's does.
-func TestDatabase_StateFromBeforeProjectWasKept(t *testing.T) {
+// An instance's state from schema version 0 upgrades as an app's does.
+func TestInstance_StateFromBeforeProjectWasKept(t *testing.T) {
 	api := startFakeReferenceAPI(t)
-	name := "fpcloud_database.main"
+	name := "fpcloud_instance.main"
 	resource.UnitTest(t, resource.TestCase{
 		Steps: []resource.TestStep{
 			{
-				ProtoV6ProviderFactories: legacyProvider("fpcloud_database", 0, legacyReference{"project", "project_id", "project_id"}),
+				ProtoV6ProviderFactories: legacyProvider("fpcloud_instance", 0, legacyReference{"project", "project_id", "project_id"}),
 				Config: `
-resource "fpcloud_database" "main" {
+resource "fpcloud_instance" "main" {
   project_id = "proj-1"
   name       = "maindb"
 }`,
 			},
 			{
 				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
-				Config:                   fmt.Sprintf(projectDatabase, "proj-1"),
+				Config:                   fmt.Sprintf(projectInstance, "proj-1"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
@@ -390,7 +390,7 @@ resource "fpcloud_database" "main" {
 			},
 			{
 				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
-				Config:                   fmt.Sprintf(projectDatabase, "demo"),
+				Config:                   fmt.Sprintf(projectInstance, "demo"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(name, plancheck.ResourceActionUpdate)},
 				},

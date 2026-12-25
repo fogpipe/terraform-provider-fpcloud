@@ -40,7 +40,6 @@ type TemplateDataSourceModel struct {
 	Inputs          types.List   `tfsdk:"inputs"`
 	DatabaseEngine  types.String `tfsdk:"database_engine"`
 	DatabaseVersion types.String `tfsdk:"database_version"`
-	DatabaseExts    types.List   `tfsdk:"database_extensions"`
 	DatabaseCPU     types.String `tfsdk:"database_cpu"`
 	DatabaseMemory  types.String `tfsdk:"database_memory"`
 	DatabaseStorage types.String `tfsdk:"database_storage"`
@@ -134,11 +133,6 @@ func (d *TemplateDataSource) Schema(_ context.Context, _ datasource.SchemaReques
 			"database_version": schema.StringAttribute{
 				Description: "The database major the entry needs.",
 				Computed:    true,
-			},
-			"database_extensions": schema.ListAttribute{
-				Description: "Curated extensions the database needs installed.",
-				Computed:    true,
-				ElementType: types.StringType,
 			},
 			"database_cpu": schema.StringAttribute{
 				Description: "The CPU limit of each database instance the entry is created with; empty when it needs no database.",
@@ -253,14 +247,12 @@ func (d *TemplateDataSource) Read(ctx context.Context, req datasource.ReadReques
 	if db := t.Needs.Database; db != nil {
 		data.DatabaseEngine = types.StringValue(db.Engine)
 		data.DatabaseVersion = types.StringValue(db.Version)
-		data.DatabaseExts, _ = types.ListValueFrom(ctx, types.StringType, orEmpty(db.Extensions))
 		data.DatabaseCPU = types.StringValue(db.CPU)
 		data.DatabaseMemory = types.StringValue(db.Memory)
 		data.DatabaseStorage = types.StringValue(db.Storage)
 	} else {
 		data.DatabaseEngine = types.StringValue("")
 		data.DatabaseVersion = types.StringValue("")
-		data.DatabaseExts, _ = types.ListValueFrom(ctx, types.StringType, []string{})
 		data.DatabaseCPU = types.StringValue("")
 		data.DatabaseMemory = types.StringValue("")
 		data.DatabaseStorage = types.StringValue("")

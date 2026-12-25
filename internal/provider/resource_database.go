@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/fogpipe/cloud-cli/pkg/client"
-	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
@@ -55,7 +54,6 @@ type DatabaseResourceModel struct {
 	Memory      types.String `tfsdk:"memory"`
 	Storage     types.String `tfsdk:"storage"`
 	Pooler      types.Bool   `tfsdk:"pooler"`
-	Extensions  types.Set    `tfsdk:"extensions"`
 	Status      types.String `tfsdk:"status"`
 	Host        types.String `tfsdk:"host"`
 	ReadHost    types.String `tfsdk:"read_host"`
@@ -126,9 +124,7 @@ func (r *DatabaseResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 				},
 			},
 			// Left unset the server states the major, the same way the CLI and the
-			// console do. A default pinned here overrode that silently, so a
-			// database declared without a version was created on a major too old
-			// for the extensions it might ask for (#883).
+			// console do. A default pinned here overrode that silently.
 			"version": schema.StringAttribute{
 				Description: "The database engine major version (e.g. \"18\"). Omit to take the platform's " +
 					"current default. Mutable: raising it triggers an in-place major-version upgrade " +
@@ -167,18 +163,6 @@ func (r *DatabaseResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 				Optional:    true,
 				Computed:    true,
 				Default:     booldefault.StaticBool(false),
-			},
-			"extensions": schema.SetAttribute{
-				Description: "Curated Postgres extensions installed in the database. The platform installs them, " +
-					"because an untrusted extension needs superuser to install and a managed database hands out none. " +
-					"An entry is `name` or `name:schema` — the schema its objects live in, created if absent, for a dump that references them by qualified name. " +
-					"Needs Postgres 18 or later. Mutable in place; adding or removing one restarts the database. " +
-					"Removing one UNINSTALLS it — the platform runs the `drop extension` you cannot, which takes the " +
-					"schema, types and tables the extension created with it, and the apply is refused when objects of " +
-					"yours still depend on it.",
-				ElementType: types.StringType,
-				Optional:    true,
-				Computed:    true,
 			},
 			"status": schema.StringAttribute{
 				Description: "Where the database stands: `provisioning` until it is ready for the first time, " +
@@ -289,7 +273,6 @@ func (r *DatabaseResource) Create(ctx context.Context, req resource.CreateReques
 		Memory:      plan.Memory.ValueString(),
 		Storage:     plan.Storage.ValueString(),
 		Pooler:      plan.Pooler.ValueBool(),
-		Extensions:  extensionNames(plan.Extensions),
 	}
 	db, err := createWaitingForName(ctx, "DATABASE_TEARING_DOWN", func(ctx context.Context) (*client.Database, error) {
 		return r.client.CreateDatabase(ctx, inProject, apiReq)
@@ -301,9 +284,7 @@ func (r *DatabaseResource) Create(ctx context.Context, req resource.CreateReques
 
 	// A dependent resource is entitled to a database it can use, and depends_on
 	// is satisfied by this create returning — so it returns when the database is
-	// running, not when its row exists. Waiting here is what makes an app's first
-	// migration meet its declared extensions rather than a permission error
-	// (fogpipe/cloud-workspace#219).
+	// running, not when its row exists.
 	if ready, werr := awaitDatabaseRunning(ctx, r.client.Client, db.ID); werr != nil {
 		resp.Diagnostics.AddError("Error waiting for the database", werr.Error())
 		return
@@ -494,39 +475,7 @@ func databaseUpdateReq(plan *DatabaseResourceModel) client.UpdateDatabaseRequest
 		Version:     plan.Version.ValueString(),
 		Pooler:      &pooler,
 	}
-	// Unknown means the config says nothing and there is no prior state to keep,
-	// which is the one case the API must be left to decide.
-	if !plan.Extensions.IsUnknown() {
-		names := extensionNames(plan.Extensions)
-		req.Extensions = &names
-	}
 	return req
-}
-
-// extensionNames reads a set attribute into the client's plain string slice. A
-// null or unknown set is no extensions, never a nil the API would read as "leave
-// them alone" — the configuration is the desired state.
-func extensionNames(set types.Set) []string {
-	names := []string{}
-	for _, v := range set.Elements() {
-		if s, ok := v.(types.String); ok && !s.IsNull() {
-			names = append(names, s.ValueString())
-		}
-	}
-	return names
-}
-
-// extensionSet renders the API's extension list back into a set attribute.
-func extensionSet(names []string) types.Set {
-	elems := make([]attr.Value, 0, len(names))
-	for _, name := range names {
-		elems = append(elems, types.StringValue(name))
-	}
-	set, diags := types.SetValue(types.StringType, elems)
-	if diags.HasError() {
-		return types.SetNull(types.StringType)
-	}
-	return set
 }
 
 // mapDatabaseToState maps an API Database response to the Terraform state model.
@@ -538,7 +487,6 @@ func mapDatabaseToState(db *client.Database, state *DatabaseResourceModel) {
 	state.Engine = types.StringValue(db.Engine)
 	state.Version = types.StringValue(db.Version)
 	state.Pooler = types.BoolValue(db.Pooler)
-	state.Extensions = extensionSet(db.Extensions)
 	state.Status = types.StringValue(db.Status)
 	state.CreatedAt = types.StringValue(db.CreatedAt.Format("2006-01-02T15:04:05Z07:00"))
 	// The size comes back from the live cluster, so it is the one thing that
@@ -578,9 +526,7 @@ func (r *DatabaseResource) UpgradeState(context.Context) map[int64]resource.Stat
 	}
 }
 
-// awaitDatabaseRunning blocks until the database leaves provisioning. A
-// database is not running until the operator has installed every extension it
-// declares (ADR-072), so this is also the wait for those.
+// awaitDatabaseRunning blocks until the database leaves provisioning.
 func awaitDatabaseRunning(ctx context.Context, c *client.Client, id string) (*client.Database, error) {
 	deadline := time.Now().Add(20 * time.Minute)
 	for {

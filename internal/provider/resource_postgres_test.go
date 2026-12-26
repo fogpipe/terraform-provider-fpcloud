@@ -13,24 +13,24 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/helper/resource"
 )
 
-// TestInstanceResourceSchemaMutableAttrs verifies the in-place-resize surface
+// TestPostgresResourceSchemaMutableAttrs verifies the in-place-resize surface
 // (TASK-010): the granular sizing attributes exist and `version` is no longer
 // RequiresReplace. Pure schema introspection — no live API needed.
-func TestInstanceResourceSchemaMutableAttrs(t *testing.T) {
+func TestPostgresResourceSchemaMutableAttrs(t *testing.T) {
 	var resp fwresource.SchemaResponse
-	provider.NewInstanceResource().Schema(context.Background(), fwresource.SchemaRequest{}, &resp)
+	provider.NewPostgresResource().Schema(context.Background(), fwresource.SchemaRequest{}, &resp)
 	attrs := resp.Schema.Attributes
 
 	for _, name := range []string{"cpu", "memory", "storage", "pooler"} {
 		if _, ok := attrs[name]; !ok {
-			t.Errorf("fpcloud_instance schema missing mutable attribute %q", name)
+			t.Errorf("fpcloud_postgres schema missing mutable attribute %q", name)
 		}
 	}
 
-	// An instance is sold as one copy with its replica included, so no
+	// A Postgres instance is sold as one copy with its replica included, so no
 	// attribute says how many instances run.
 	if _, ok := attrs["instances"]; ok {
-		t.Errorf("fpcloud_instance must not carry instances")
+		t.Errorf("fpcloud_postgres must not carry instances")
 	}
 
 	v, ok := attrs["version"].(schema.StringAttribute)
@@ -48,9 +48,9 @@ func TestInstanceResourceSchemaMutableAttrs(t *testing.T) {
 // no version plans the provider's number instead of the server's, so the
 // platform's default can move and every Terraform-declared instance stays on
 // the old major (#883).
-func TestInstanceVersionTakesThePlatformDefault(t *testing.T) {
+func TestPostgresVersionTakesThePlatformDefault(t *testing.T) {
 	var resp fwresource.SchemaResponse
-	provider.NewInstanceResource().Schema(context.Background(), fwresource.SchemaRequest{}, &resp)
+	provider.NewPostgresResource().Schema(context.Background(), fwresource.SchemaRequest{}, &resp)
 
 	v, ok := resp.Schema.Attributes["version"].(schema.StringAttribute)
 	if !ok {
@@ -64,7 +64,7 @@ func TestInstanceVersionTakesThePlatformDefault(t *testing.T) {
 	}
 }
 
-func TestAccInstanceResource(t *testing.T) {
+func TestAccPostgresResource(t *testing.T) {
 	proj := accName("dbp")
 
 	resource.Test(t, resource.TestCase{
@@ -77,15 +77,15 @@ resource "fpcloud_project" "test" {
   name = %q
 }
 
-resource "fpcloud_instance" "test" {
+resource "fpcloud_postgres" "test" {
   project    = fpcloud_project.test.id
   name       = "testdb"
 }
 `, proj),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttrSet("fpcloud_instance.test", "id"),
-					resource.TestCheckResourceAttr("fpcloud_instance.test", "name", "testdb"),
-					resource.TestCheckResourceAttrSet("fpcloud_instance.test", "status"),
+					resource.TestCheckResourceAttrSet("fpcloud_postgres.test", "id"),
+					resource.TestCheckResourceAttr("fpcloud_postgres.test", "name", "testdb"),
+					resource.TestCheckResourceAttrSet("fpcloud_postgres.test", "status"),
 				),
 			},
 			{
@@ -93,7 +93,7 @@ resource "fpcloud_instance" "test" {
 				// (fogpipe/cloud-workspace#32). The resource carries no credential
 				// (ADR-281), so the import is whole; status moves as the cluster
 				// provisions.
-				ResourceName:            "fpcloud_instance.test",
+				ResourceName:            "fpcloud_postgres.test",
 				ImportState:             true,
 				ImportStateVerify:       true,
 				ImportStateVerifyIgnore: []string{"status"},
@@ -102,7 +102,7 @@ resource "fpcloud_instance" "test" {
 	})
 }
 
-func TestAccInstanceResourceWithOptions(t *testing.T) {
+func TestAccPostgresResourceWithOptions(t *testing.T) {
 	proj := accName("dbop")
 
 	resource.Test(t, resource.TestCase{
@@ -115,7 +115,7 @@ resource "fpcloud_project" "test" {
   name = %q
 }
 
-resource "fpcloud_instance" "test" {
+resource "fpcloud_postgres" "test" {
   project    = fpcloud_project.test.id
   name       = "testdb"
   engine     = "postgres"
@@ -125,8 +125,8 @@ resource "fpcloud_instance" "test" {
 }
 `, proj),
 				Check: resource.ComposeAggregateTestCheckFunc(
-					resource.TestCheckResourceAttrSet("fpcloud_instance.test", "id"),
-					resource.TestCheckResourceAttr("fpcloud_instance.test", "version", "17"),
+					resource.TestCheckResourceAttrSet("fpcloud_postgres.test", "id"),
+					resource.TestCheckResourceAttr("fpcloud_postgres.test", "version", "17"),
 				),
 			},
 		},
@@ -162,7 +162,7 @@ func TestRotationRequested(t *testing.T) {
 // through `password_rotation`, and nothing it issues reaches state.
 func TestTheResourceCarriesNoCredential(t *testing.T) {
 	var resp fwresource.SchemaResponse
-	provider.NewInstanceResource().Schema(context.Background(), fwresource.SchemaRequest{}, &resp)
+	provider.NewPostgresResource().Schema(context.Background(), fwresource.SchemaRequest{}, &resp)
 	for _, name := range []string{"password", "username"} {
 		if _, found := resp.Schema.Attributes[name]; found {
 			t.Errorf("%s is an attribute again; a credential is read on purpose, never carried in state", name)
@@ -179,7 +179,7 @@ func TestTheResourceCarriesNoCredential(t *testing.T) {
 
 func TestTheFirstDatabaseIsTheServersWhenUnsetAndReplacesWhenSet(t *testing.T) {
 	var resp fwresource.SchemaResponse
-	provider.NewInstanceResource().Schema(context.Background(), fwresource.SchemaRequest{}, &resp)
+	provider.NewPostgresResource().Schema(context.Background(), fwresource.SchemaRequest{}, &resp)
 
 	d, ok := resp.Schema.Attributes["database"].(schema.StringAttribute)
 	if !ok {

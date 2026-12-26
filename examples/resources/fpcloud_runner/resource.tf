@@ -10,7 +10,7 @@ resource "fpcloud_runner" "ci" {
 }
 
 # Sized from the menu (small, medium, large), running more jobs at once, able
-# to build container images and with an instance beside every job.
+# to build container images and with a Postgres instance beside every job.
 #
 # `builder` runs a rootless BuildKit alongside each job and sets BUILDKIT_HOST —
 # there is no Docker daemon in a runner, and Docker-in-Docker is not available.

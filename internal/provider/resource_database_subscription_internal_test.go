@@ -60,7 +60,7 @@ func TestDatabaseSubscriptionPasswordIsSensitive(t *testing.T) {
 func TestMapSubscriptionToStateSpellsAnUnreadNumber(t *testing.T) {
 	var state DatabaseSubscriptionResourceModel
 	diags := mapSubscriptionToState(context.Background(), &client.DatabaseSubscription{
-		InstanceID: "db-1", Name: "migrate", Publication: "everything",
+		PostgresID: "db-1", Name: "migrate", Publication: "everything",
 		Source:  client.DatabaseSubscriptionSource{Host: "db.example.com", Port: 5432, User: "postgres", DBName: "postgres", SSLMode: "require"},
 		Applied: true,
 		Health: client.DatabaseSubscriptionHealth{
@@ -92,7 +92,7 @@ func TestMapSubscriptionToStateCarriesTheNumbersItHas(t *testing.T) {
 	at := time.Date(2026, 9, 8, 10, 0, 0, 0, time.UTC)
 	var state DatabaseSubscriptionResourceModel
 	diags := mapSubscriptionToState(context.Background(), &client.DatabaseSubscription{
-		InstanceID: "db-1", Name: "migrate",
+		PostgresID: "db-1", Name: "migrate",
 		Source: client.DatabaseSubscriptionSource{Host: "db.example.com", Port: 6432},
 		Health: client.DatabaseSubscriptionHealth{
 			State: client.SubscriptionReplicating, ApplyLagBytes: &lag,

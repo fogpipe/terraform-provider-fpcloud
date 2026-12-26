@@ -9,15 +9,15 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
-var _ datasource.DataSource = &InstanceDataSource{}
+var _ datasource.DataSource = &PostgresDataSource{}
 
-// InstanceDataSource defines the data source implementation.
-type InstanceDataSource struct {
+// PostgresDataSource defines the data source implementation.
+type PostgresDataSource struct {
 	client *providerData
 }
 
-// InstanceDataSourceModel describes the data source data model.
-type InstanceDataSourceModel struct {
+// PostgresDataSourceModel describes the data source data model.
+type PostgresDataSourceModel struct {
 	ID          types.String `tfsdk:"id"`
 	ProjectID   types.String `tfsdk:"project_id"`
 	Name        types.String `tfsdk:"name"`
@@ -36,18 +36,18 @@ type InstanceDataSourceModel struct {
 	CreatedAt   types.String `tfsdk:"created_at"`
 }
 
-// NewInstanceDataSource returns a new InstanceDataSource.
-func NewInstanceDataSource() datasource.DataSource {
-	return &InstanceDataSource{}
+// NewPostgresDataSource returns a new PostgresDataSource.
+func NewPostgresDataSource() datasource.DataSource {
+	return &PostgresDataSource{}
 }
 
-func (d *InstanceDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
-	resp.TypeName = req.ProviderTypeName + "_instance"
+func (d *PostgresDataSource) Metadata(_ context.Context, req datasource.MetadataRequest, resp *datasource.MetadataResponse) {
+	resp.TypeName = req.ProviderTypeName + "_postgres"
 }
 
-func (d *InstanceDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
+func (d *PostgresDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Use this data source to read a Fogpipe managed instance by ID.",
+		Description: "Use this data source to read a Fogpipe Postgres instance by ID.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Description: "The instance ID.",
@@ -103,7 +103,7 @@ func (d *InstanceDataSource) Schema(_ context.Context, _ datasource.SchemaReques
 				Computed: true,
 			},
 			"read_host": schema.StringAttribute{
-				Description: "Cluster-internal hostname of the instance's REPLICA, an address of the instance's own, on the same `port` and with the same credential — a replica is not a second identity. Every managed instance has one: its replica is included. **Reads here can be stale**: replication is asynchronous, so a read-your-own-write can miss; send anything that must see everything committed so far to `host`. Empty when the platform cannot derive a replica endpoint for the instance, which means there is none — never fall back to `host` under this name.",
+				Description: "Cluster-internal hostname of the instance's REPLICA, an address of the instance's own, on the same `port` and with the same credential — a replica is not a second identity. Every Postgres instance has one: its replica is included. **Reads here can be stale**: replication is asynchronous, so a read-your-own-write can miss; send anything that must see everything committed so far to `host`. Empty when the platform cannot derive a replica endpoint for the instance, which means there is none — never fall back to `host` under this name.",
 				Computed:    true,
 			},
 			"pool_host": schema.StringAttribute{
@@ -122,7 +122,7 @@ func (d *InstanceDataSource) Schema(_ context.Context, _ datasource.SchemaReques
 	}
 }
 
-func (d *InstanceDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
+func (d *PostgresDataSource) Configure(_ context.Context, req datasource.ConfigureRequest, resp *datasource.ConfigureResponse) {
 	if req.ProviderData == nil {
 		return
 	}
@@ -139,17 +139,17 @@ func (d *InstanceDataSource) Configure(_ context.Context, req datasource.Configu
 	d.client = c
 }
 
-func (d *InstanceDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
-	var data InstanceDataSourceModel
+func (d *PostgresDataSource) Read(ctx context.Context, req datasource.ReadRequest, resp *datasource.ReadResponse) {
+	var data PostgresDataSourceModel
 	resp.Diagnostics.Append(req.Config.Get(ctx, &data)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
 
-	db, err := d.client.GetInstance(ctx, data.ID.ValueString())
+	db, err := d.client.GetPostgres(ctx, data.ID.ValueString())
 	if err != nil {
 		resp.Diagnostics.AddError(
-			"Unable to Read Instance",
+			"Unable to Read Postgres",
 			fmt.Sprintf("Could not read instance ID %s: %s", data.ID.ValueString(), err),
 		)
 		return

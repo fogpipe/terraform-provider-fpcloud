@@ -1,4 +1,4 @@
-# Import by "<instance_id>/<name>".
+# Import by "<postgres_id>/<name>".
 #
 # The source password is write-only and imports as null, so the first apply
 # after an import replaces the subscription: there is no way to import a

@@ -36,7 +36,7 @@ func upgradeIAMBindingState(t *testing.T, version int64, prior string) map[strin
 // that did not exist, leaving everything else as it was. The project the
 // state held, as the id the API answered, is the reference and its id.
 func TestUpgradeIAMBindingStateV0JoinsTheMember(t *testing.T) {
-	got := upgradeIAMBindingState(t, 0, `{"id":"b-1","project_id":"p-1","resource":"instance/db-1","role":"instance.user","member_type":"serviceAccount","member_id":"api@p.org.cloud.fogpipe.com","created_at":"2026-01-01T00:00:00Z"}`)
+	got := upgradeIAMBindingState(t, 0, `{"id":"b-1","project_id":"p-1","resource":"postgres/db-1","role":"postgres.user","member_type":"serviceAccount","member_id":"api@p.org.cloud.fogpipe.com","created_at":"2026-01-01T00:00:00Z"}`)
 	if got["member"] != "serviceAccount:api@p.org.cloud.fogpipe.com" {
 		t.Errorf("member should be the joined pair, got %v", got["member"])
 	}
@@ -53,7 +53,7 @@ func TestUpgradeIAMBindingStateV0JoinsTheMember(t *testing.T) {
 	if _, ok := got["org_id"]; ok {
 		t.Errorf("org_id should have left the state")
 	}
-	if got["id"] != "b-1" || got["project"] != "p-1" || got["project_id"] != "p-1" || got["resource"] != "instance/db-1" || got["role"] != "instance.user" {
+	if got["id"] != "b-1" || got["project"] != "p-1" || got["project_id"] != "p-1" || got["resource"] != "postgres/db-1" || got["role"] != "postgres.user" {
 		t.Errorf("other attributes must be untouched, got %v", got)
 	}
 }

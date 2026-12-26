@@ -65,14 +65,14 @@ resource "fpcloud_app" "web" {
 }
 ```
 
-## Example Usage - With a managed instance
+## Example Usage - With a Postgres instance
 
 ```terraform
-# An app handed a managed instance. Referencing the instance's owner secrets is
+# An app handed a Postgres instance. Referencing the instance's owner secrets is
 # the grant: the app's identity is handed the instance with the reference, and
 # removing the reference revokes it. No password ever sits in this file or in
 # state.
-resource "fpcloud_instance" "orders" {
+resource "fpcloud_postgres" "orders" {
   project = fpcloud_project.production.id
   name    = "orders"
   pooler  = true
@@ -85,14 +85,14 @@ resource "fpcloud_app" "api" {
   port    = 8080
 
   secret_env = {
-    DATABASE_URL = { secret = fpcloud_instance.orders.secrets["url"] }
-    PGPASSWORD   = { secret = fpcloud_instance.orders.secrets["password"] }
+    DATABASE_URL = { secret = fpcloud_postgres.orders.secrets["url"] }
+    PGPASSWORD   = { secret = fpcloud_postgres.orders.secrets["password"] }
   }
 
   env = {
     # The read replica is the same credential at read_host: compose the URL
     # from the password the reference above delivers. Reads here can be stale.
-    DATABASE_READ_URL = "postgres://app:$(PGPASSWORD)@${fpcloud_instance.orders.read_host}:${fpcloud_instance.orders.port}/app?sslmode=require"
+    DATABASE_READ_URL = "postgres://app:$(PGPASSWORD)@${fpcloud_postgres.orders.read_host}:${fpcloud_postgres.orders.port}/app?sslmode=require"
   }
 
   # Runs from the image being deployed, with the env above, before the new
@@ -144,7 +144,7 @@ resource "fpcloud_app" "consumer" {
   command = ["node", "worker.js"]
 
   secret_env = {
-    DATABASE_URL = { secret = fpcloud_instance.orders.secrets["url"] }
+    DATABASE_URL = { secret = fpcloud_postgres.orders.secrets["url"] }
   }
 }
 ```
@@ -207,7 +207,7 @@ resource "fpcloud_iam_binding" "reporter_reads_stripe" {
 - `release` (String) The name of the revision the image is deployed as, which a rollback aims at. Left out, the platform derives it from the image's tag (web:v1.2.3 is v1.2.3; a tag that repeats on another build gets the build's short digest after it) and it is read back here.
 - `release_command` (List of String) Command run once per deploy — from the exact image being deployed, with the app's env/secrets — before the new version goes live; a failure aborts the deploy (e.g. DB migrations). A single element containing spaces runs via 'sh -c'; use multiple elements for exec form. Changed alongside the image, it is sent as part of that deploy and gates it, so the apply that introduces a migration is the apply that runs it. Read back from the API, so a change made outside Terraform shows as drift.
 - `routes` (Attributes List) Per-path visibility carve-outs. A route marked internal is withheld from the external ingress — on the app's own URL and on every custom domain attached to it — while staying reachable at the app's in-cluster address, so a scheduled job calling it keeps working. External requests are refused at the edge. Matching is by path prefix on segment boundaries ('/internal/' covers '/internal/sync' but not '/internalx'). Always-on apps with ingress = "all" only. (see [below for nested schema](#nestedatt--routes))
-- `secret_env` (Attributes Map) Environment variables that reference a secret (a project secret by name, an organization secret as `org/<name>`), keyed by variable. The variable holds the secret's value; with `path`, the file at that path holds the value and the variable holds the path. Referencing an instance's owner `secrets["url"]` is how the app is handed that instance, a bucket's `secrets["access_key_id"]` and `secrets["secret_access_key"]` how it is handed the bucket: the grant to the app's identity is written with the reference when you may make it, and the write is refused naming the grant when you may not. Set as part of the create, so a release command that reads one is not gated before it arrives. (see [below for nested schema](#nestedatt--secret_env))
+- `secret_env` (Attributes Map) Environment variables that reference a secret (a project secret by name, an organization secret as `org/<name>`), keyed by variable. The variable holds the secret's value; with `path`, the file at that path holds the value and the variable holds the path. Referencing a Postgres instance's owner `secrets["url"]` is how the app is handed that instance, a bucket's `secrets["access_key_id"]` and `secrets["secret_access_key"]` how it is handed the bucket: the grant to the app's identity is written with the reference when you may make it, and the write is refused naming the grant when you may not. Set as part of the create, so a release command that reads one is not gated before it arrives. (see [below for nested schema](#nestedatt--secret_env))
 - `security_context` (Attributes) Opt-in pod/container hardening. When set, the container is locked to the PSS-restricted baseline (drop ALL capabilities, no privilege escalation, RuntimeDefault seccomp) plus the run-as identity below. Updated in place: removing the block clears it, which is how an app that once needed root returns to the platform default. (see [below for nested schema](#nestedatt--security_context))
 - `type` (String) Process type: 'web' (default) serves HTTP behind a Service, or 'worker' — a long-running process with no port, Service, ingress, URL or health checks. A worker is always-on only. Changing this replaces the app: it decides whether the app has an address at all.
 - `url_slug` (String) Optional vanity host override: sets the app's public host to '<url_slug>.app.<platform_domain>'. When empty, the host is derived from the app/project/org names. Globally unique, a DNS-1123 label. Set to an empty string to clear it back to the derived host.
@@ -290,7 +290,7 @@ Optional:
 
 Required:
 
-- `secret` (String) The secret's name in the project (fpcloud_secret.name, fpcloud_instance.secret, fpcloud_bucket.secret), or `org/<name>` for an organization secret.
+- `secret` (String) The secret's name in the project (fpcloud_secret.name, fpcloud_postgres.secret, fpcloud_bucket.secret), or `org/<name>` for an organization secret.
 
 Optional:
 

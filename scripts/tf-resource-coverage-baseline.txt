@@ -38,9 +38,9 @@ RemoveSignInMethod
 #     bumped the client and surfaced these; each is a reviewed exclusion) -----
 # The instance tunnel's connection details: a credential
 # minted per call and valid for that call. There is no state to converge on.
-GetInstanceConnection
-GetReadOnlyInstanceConnection
-GetInstanceDatabaseConnection
+GetPostgresConnection
+GetReadOnlyPostgresConnection
+GetPostgresDatabaseConnection
 # A pool recycle (#145) is an operation with a lifetime, not a state. `apply`
 # has no way to say "restart now and not again", so an attribute over it would
 # either recycle on every apply or sit as permanent drift. `fpcloud runner
@@ -48,7 +48,7 @@ GetInstanceDatabaseConnection
 RestartRunner
 # Waiting for that recycle to finish is the same operation, watched to its end.
 WaitRunnerRestarted
-# Deploying a catalog template creates an app, an instance and a
+# Deploying a catalog template creates an app, a Postgres instance and a
 # bucket the practitioner did not declare, and `app upgrade` is an action on
 # one of them, not a state. OpenTofu's surface is `data.fpcloud_template`,
 # from which a module declares the three resources itself.
@@ -61,10 +61,10 @@ ListTemplates
 # creates nothing, changes nothing and has no id — there is no resource for it
 # to be.
 CheckRunnerWorkflows
-# Who did what inside an instance tunnel, read from the log store for
+# Who did what inside a Postgres instance tunnel, read from the log store for
 # its retention. An observation of the past, and one that moves between two
 # consecutive plans.
-InstanceAuditLog
+PostgresAuditLog
 AuthConfig
 AuthSecurity
 
@@ -72,7 +72,7 @@ AuthSecurity
 CreateBackup
 DeleteBackup
 ListBackups
-RestoreInstance
+RestorePostgres
 RunBackupDestination
 RestoreBackupDestination
 RollbackApp
@@ -157,17 +157,17 @@ Changelog
 # "list all X" convenience — every existing data source in this provider is a
 # singular lookup (project/app/instance); a collection-listing data source has
 # no precedent here and no clear use case yet
-ListInstances
-# an instance's subscriptions: each one IS declared, by
+ListPostgres
+# a Postgres instance's subscriptions: each one IS declared, by
 # fpcloud_database_subscription, which reads its own with GetDatabaseSubscription.
 # Enumerating them is the same "list all X" shape as the line above, and the
 # health it reports moves between two consecutive reads — a data source over it
 # would hand Terraform a value that never settles.
 ListDatabaseSubscriptions
-# an instance's databases: each one IS declared, by fpcloud_instance_database,
-# which reads its own with GetInstanceDatabase. Enumerating them is the same
+# a Postgres instance's databases: each one IS declared, by fpcloud_postgres_database,
+# which reads its own with GetPostgresDatabase. Enumerating them is the same
 # "list all X" shape.
-ListInstanceDatabases
+ListPostgresDatabases
 ListBuckets
 
 # scheduled-job runs (#166) — a run is a record of something that happened, not

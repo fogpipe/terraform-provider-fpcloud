@@ -341,7 +341,7 @@ func (r *AppResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *
 				Optional: true,
 				Description: "Environment variables that reference a secret (a project secret by name, an organization secret as `org/<name>`), keyed by variable. " +
 					"The variable holds the secret's value; with `path`, the file at that " +
-					"path holds the value and the variable holds the path. Referencing an instance's owner " +
+					"path holds the value and the variable holds the path. Referencing a Postgres instance's owner " +
 					"`secrets[\"url\"]` is how the app is handed that instance, a bucket's `secrets[\"access_key_id\"]` and `secrets[\"secret_access_key\"]` how it is handed " +
 					"the bucket: the grant to the app's identity is written with the reference when you may " +
 					"make it, and the write is refused naming the grant when you may not. Set as part of the " +
@@ -350,7 +350,7 @@ func (r *AppResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *
 					Attributes: map[string]schema.Attribute{
 						"secret": schema.StringAttribute{
 							Required:    true,
-							Description: "The secret's name in the project (fpcloud_secret.name, fpcloud_instance.secret, fpcloud_bucket.secret), or `org/<name>` for an organization secret.",
+							Description: "The secret's name in the project (fpcloud_secret.name, fpcloud_postgres.secret, fpcloud_bucket.secret), or `org/<name>` for an organization secret.",
 						},
 						"path": schema.StringAttribute{
 							Optional:    true,

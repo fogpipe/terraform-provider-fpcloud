@@ -10,7 +10,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
-func TestADatabaseMovesOntoItsInstanceName(t *testing.T) {
+func TestAManagedPostgresMovesOntoItsPostgresName(t *testing.T) {
 	ctx := context.Background()
 	for _, tc := range []struct {
 		name    string
@@ -20,15 +20,24 @@ func TestADatabaseMovesOntoItsInstanceName(t *testing.T) {
 		prior   string
 		want    map[string]string
 	}{
-		{"instance", &InstanceResource{}, "fpcloud_database", 1,
+		{"database", &PostgresResource{}, "fpcloud_database", 1,
 			`{"id":"db-1","project":"shop","project_id":"p-1","name":"main","cpu":"500m"}`,
 			map[string]string{"id": "db-1", "project": "shop", "project_id": "p-1", "name": "main", "cpu": "500m"}},
-		{"instance from version 0", &InstanceResource{}, "fpcloud_database", 0,
+		{"database from version 0", &PostgresResource{}, "fpcloud_database", 0,
 			`{"id":"db-1","project_id":"p-1","name":"main"}`,
 			map[string]string{"id": "db-1", "project": "p-1", "project_id": "p-1"}},
-		{"backup destination", &InstanceBackupDestinationResource{}, "fpcloud_database_backup_destination", 0,
+		{"backup destination", &PostgresBackupDestinationResource{}, "fpcloud_database_backup_destination", 0,
 			`{"id":"db-1","database_id":"db-1","bucket":"dumps"}`,
-			map[string]string{"instance_id": "db-1", "bucket": "dumps"}},
+			map[string]string{"postgres_id": "db-1", "bucket": "dumps"}},
+		{"instance", &PostgresResource{}, "fpcloud_instance", 0,
+			`{"id":"db-1","project":"shop","project_id":"p-1","name":"main","database":"main","cpu":"500m"}`,
+			map[string]string{"id": "db-1", "project": "shop", "project_id": "p-1", "name": "main", "database": "main", "cpu": "500m"}},
+		{"instance backup destination", &PostgresBackupDestinationResource{}, "fpcloud_instance_backup_destination", 0,
+			`{"id":"db-1","instance_id":"db-1","bucket":"dumps"}`,
+			map[string]string{"postgres_id": "db-1", "bucket": "dumps"}},
+		{"instance database", &PostgresDatabaseResource{}, "fpcloud_instance_database", 0,
+			`{"id":"db-1/orders","instance_id":"db-1","name":"orders","owner":"orders"}`,
+			map[string]string{"id": "db-1/orders", "postgres_id": "db-1", "name": "orders", "owner": "orders"}},
 	} {
 		var schemaResp resource.SchemaResponse
 		tc.target.Schema(ctx, resource.SchemaRequest{}, &schemaResp)
@@ -62,10 +71,10 @@ func TestADatabaseMovesOntoItsInstanceName(t *testing.T) {
 	}
 
 	var other resource.MoveStateResponse
-	for _, mover := range (&InstanceResource{}).MoveState(ctx) {
+	for _, mover := range (&PostgresResource{}).MoveState(ctx) {
 		mover.StateMover(ctx, resource.MoveStateRequest{SourceTypeName: "fpcloud_bucket", SourceRawState: &tfprotov6.RawState{JSON: []byte(`{"id":"b-1"}`)}}, &other)
 	}
 	if other.TargetState.Raw.Type() != nil && !other.TargetState.Raw.IsNull() {
-		t.Error("a bucket's state was moved onto an instance")
+		t.Error("a bucket's state was moved onto a Postgres instance")
 	}
 }

@@ -16,7 +16,7 @@ var _ datasource.DataSource = &TemplateDataSource{}
 // There is no resource that instantiates a template: OpenTofu's model is that
 // the practitioner declares each resource, so a template here is a module
 // written from this data source — the image, env, inputs and needs it reports
-// are what a fpcloud_app, fpcloud_instance and fpcloud_bucket take.
+// are what a fpcloud_app, fpcloud_postgres and fpcloud_bucket take.
 type TemplateDataSource struct {
 	client *providerData
 }
@@ -38,11 +38,11 @@ type TemplateDataSourceModel struct {
 	Env             types.Map    `tfsdk:"env"`
 	Secrets         types.List   `tfsdk:"secrets"`
 	Inputs          types.List   `tfsdk:"inputs"`
-	InstanceEngine  types.String `tfsdk:"instance_engine"`
-	InstanceVersion types.String `tfsdk:"instance_version"`
-	InstanceCPU     types.String `tfsdk:"instance_cpu"`
-	InstanceMemory  types.String `tfsdk:"instance_memory"`
-	InstanceStorage types.String `tfsdk:"instance_storage"`
+	PostgresEngine  types.String `tfsdk:"postgres_engine"`
+	PostgresVersion types.String `tfsdk:"postgres_version"`
+	PostgresCPU     types.String `tfsdk:"postgres_cpu"`
+	PostgresMemory  types.String `tfsdk:"postgres_memory"`
+	PostgresStorage types.String `tfsdk:"postgres_storage"`
 	Reserved        types.Map    `tfsdk:"reserved"`
 	Bucket          types.Bool   `tfsdk:"bucket"`
 	BucketPublic    types.Bool   `tfsdk:"bucket_public_read"`
@@ -70,7 +70,7 @@ func (d *TemplateDataSource) Metadata(_ context.Context, req datasource.Metadata
 
 func (d *TemplateDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Use this data source to read one entry of the curated app catalog: the mirrored image, the environment it needs, the inputs it asks for and what it creates beside the app. Declare a fpcloud_instance, a fpcloud_bucket and a fpcloud_app from it; the console and `fpcloud template deploy` do the same expansion in one step.",
+		Description: "Use this data source to read one entry of the curated app catalog: the mirrored image, the environment it needs, the inputs it asks for and what it creates beside the app. Declare a fpcloud_postgres, a fpcloud_bucket and a fpcloud_app from it; the console and `fpcloud template deploy` do the same expansion in one step.",
 		Attributes: map[string]schema.Attribute{
 			"name": schema.StringAttribute{
 				Description: "The catalog entry's name.",
@@ -126,24 +126,24 @@ func (d *TemplateDataSource) Schema(_ context.Context, _ datasource.SchemaReques
 					},
 				},
 			},
-			"instance_engine": schema.StringAttribute{
-				Description: "The managed instance engine the entry needs; empty when it needs none.",
+			"postgres_engine": schema.StringAttribute{
+				Description: "The Postgres instance engine the entry needs; empty when it needs none.",
 				Computed:    true,
 			},
-			"instance_version": schema.StringAttribute{
-				Description: "The instance major the entry needs.",
+			"postgres_version": schema.StringAttribute{
+				Description: "The Postgres major version the entry needs.",
 				Computed:    true,
 			},
-			"instance_cpu": schema.StringAttribute{
-				Description: "The CPU limit of each instance instance the entry is created with; empty when it needs no instance.",
+			"postgres_cpu": schema.StringAttribute{
+				Description: "The CPU limit of the Postgres primary and standby the entry is created with, each; empty when it needs no Postgres instance.",
 				Computed:    true,
 			},
-			"instance_memory": schema.StringAttribute{
-				Description: "The memory limit of each instance instance.",
+			"postgres_memory": schema.StringAttribute{
+				Description: "The memory limit of the Postgres primary and standby, each.",
 				Computed:    true,
 			},
-			"instance_storage": schema.StringAttribute{
-				Description: "The instance's volume; its replica, included, has one the same size.",
+			"postgres_storage": schema.StringAttribute{
+				Description: "The Postgres instance's volume; its replica, included, has one the same size.",
 				Computed:    true,
 			},
 			"reserved": schema.MapAttribute{
@@ -244,18 +244,18 @@ func (d *TemplateDataSource) Read(ctx context.Context, req datasource.ReadReques
 	diags.Append(d2...)
 	data.Inputs = list
 
-	if db := t.Needs.Instance; db != nil {
-		data.InstanceEngine = types.StringValue(db.Engine)
-		data.InstanceVersion = types.StringValue(db.Version)
-		data.InstanceCPU = types.StringValue(db.CPU)
-		data.InstanceMemory = types.StringValue(db.Memory)
-		data.InstanceStorage = types.StringValue(db.Storage)
+	if db := t.Needs.Postgres; db != nil {
+		data.PostgresEngine = types.StringValue(db.Engine)
+		data.PostgresVersion = types.StringValue(db.Version)
+		data.PostgresCPU = types.StringValue(db.CPU)
+		data.PostgresMemory = types.StringValue(db.Memory)
+		data.PostgresStorage = types.StringValue(db.Storage)
 	} else {
-		data.InstanceEngine = types.StringValue("")
-		data.InstanceVersion = types.StringValue("")
-		data.InstanceCPU = types.StringValue("")
-		data.InstanceMemory = types.StringValue("")
-		data.InstanceStorage = types.StringValue("")
+		data.PostgresEngine = types.StringValue("")
+		data.PostgresVersion = types.StringValue("")
+		data.PostgresCPU = types.StringValue("")
+		data.PostgresMemory = types.StringValue("")
+		data.PostgresStorage = types.StringValue("")
 	}
 	data.Reserved, _ = types.MapValueFrom(ctx, types.StringType, orEmptyMap(t.Reserved))
 	if b := t.Needs.Bucket; b != nil {

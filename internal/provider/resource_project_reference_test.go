@@ -16,14 +16,14 @@ import (
 	"github.com/hashicorp/terraform-plugin-testing/terraform"
 )
 
-// fakeReferenceAPI is the part of the API an app, an instance, a secret and a
+// fakeReferenceAPI is the part of the API an app, a Postgres instance, a secret and a
 // job touch, resolving a project or an organization by name or id at the route
 // boundary, as the platform's router does, and answering with ids.
 type fakeReferenceAPI struct {
 	mu        sync.Mutex
 	seq       int
 	apps      map[string]*client.App
-	instances map[string]*client.Instance
+	instances map[string]*client.Postgres
 	secrets   map[string]*client.Secret
 	jobs      map[string]*client.Job
 	// writes counts every request that changes what an existing app,
@@ -45,7 +45,7 @@ func startFakeReferenceAPI(t *testing.T) *fakeReferenceAPI {
 	terraformBinary(t)
 	api := &fakeReferenceAPI{
 		apps:      map[string]*client.App{},
-		instances: map[string]*client.Instance{},
+		instances: map[string]*client.Postgres{},
 		secrets:   map[string]*client.Secret{},
 		jobs:      map[string]*client.Job{},
 	}
@@ -128,10 +128,10 @@ func (f *fakeReferenceAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			CreatedAt: stamp, UpdatedAt: stamp}
 		f.apps[app.ID] = app
 		answer(http.StatusCreated, app)
-	case scope == "project" && r.Method == http.MethodPost && r.URL.Path == "/instances":
-		var req client.CreateInstanceRequest
+	case scope == "project" && r.Method == http.MethodPost && r.URL.Path == "/postgres":
+		var req client.CreatePostgresRequest
 		_ = json.NewDecoder(r.Body).Decode(&req)
-		db := &client.Instance{ID: next("db"), ProjectID: scopeID, Name: req.Name, DisplayName: req.Name,
+		db := &client.Postgres{ID: next("db"), ProjectID: scopeID, Name: req.Name, DisplayName: req.Name,
 			Engine: "postgres", Version: "18", Status: "running", Host: req.Name + "-rw", Port: 5432,
 			CPU: "250m", Memory: "512Mi", Storage: "10Gi", CreatedAt: stamp, UpdatedAt: stamp}
 		f.instances[db.ID] = db
@@ -174,13 +174,13 @@ func (f *fakeReferenceAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.secrets[sec.ID] = sec
 		answer(http.StatusCreated, sec)
 
-	case kind == "apps" && f.apps[id] == nil, kind == "instances" && f.instances[id] == nil,
+	case kind == "apps" && f.apps[id] == nil, kind == "postgres" && f.instances[id] == nil,
 		kind == "secrets" && f.secrets[id] == nil, kind == "jobs" && f.jobs[id] == nil:
 		missing()
 	case kind == "apps" && sub == "deployments":
 		answer(http.StatusOK, []client.Deployment{})
-	case r.Method == http.MethodDelete && sub == "" && kind == "instances":
-		// An instance's delete is accepted and answered with the instance.
+	case r.Method == http.MethodDelete && sub == "" && kind == "postgres":
+		// A Postgres instance's delete is accepted and answered with the instance.
 		db := *f.instances[id]
 		db.Status = "deleting"
 		delete(f.instances, id)
@@ -197,7 +197,7 @@ func (f *fakeReferenceAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		switch kind {
 		case "apps":
 			answer(http.StatusOK, f.apps[id])
-		case "instances":
+		case "postgres":
 			answer(http.StatusOK, f.instances[id])
 		case "secrets":
 			answer(http.StatusOK, f.secrets[id])
@@ -316,31 +316,31 @@ resource "fpcloud_app" "web" {
 	})
 }
 
-const projectInstance = `
-resource "fpcloud_instance" "main" {
+const projectPostgres = `
+resource "fpcloud_postgres" "main" {
   project = %q
   name    = "maindb"
 }`
 
-// An instance replaced because its project was spelled by name is an instance
+// A Postgres instance replaced because its project was spelled by name is a Postgres instance
 // whose data is gone, so the same holds for it as for an app.
-func TestInstance_ProjectByName(t *testing.T) {
+func TestPostgres_ProjectByName(t *testing.T) {
 	api := startFakeReferenceAPI(t)
-	name := "fpcloud_instance.main"
+	name := "fpcloud_postgres.main"
 	resource.UnitTest(t, resource.TestCase{
 		ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
 		Steps: []resource.TestStep{
 			{
-				Config: fmt.Sprintf(projectInstance, "demo"),
+				Config: fmt.Sprintf(projectPostgres, "demo"),
 				Check: resource.ComposeAggregateTestCheckFunc(
 					resource.TestCheckResourceAttr(name, "project", "demo"),
 					resource.TestCheckResourceAttr(name, "project_id", "proj-1"),
 				),
 			},
 			{
-				// The update in place sends nothing: an instance's update is
+				// The update in place sends nothing: a Postgres instance's update is
 				// a whole-spec PATCH, and there is nothing to change.
-				Config: fmt.Sprintf(projectInstance, "proj-1"),
+				Config: fmt.Sprintf(projectPostgres, "proj-1"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(name, plancheck.ResourceActionUpdate)},
 				},
@@ -352,37 +352,37 @@ func TestInstance_ProjectByName(t *testing.T) {
 				),
 			},
 			{
-				Config: fmt.Sprintf(projectInstance, "other"),
+				Config: fmt.Sprintf(projectPostgres, "other"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(name, plancheck.ResourceActionDestroyBeforeCreate)},
 				},
 				Check: resource.TestCheckResourceAttr(name, "project_id", "proj-2"),
 			},
 			{
-				Config:      fmt.Sprintf(projectInstance, "nowhere"),
+				Config:      fmt.Sprintf(projectPostgres, "nowhere"),
 				ExpectError: regexp.MustCompile(`Error resolving project`),
 			},
 		},
 	})
 }
 
-// An instance's state from schema version 0 upgrades as an app's does.
-func TestInstance_StateFromBeforeProjectWasKept(t *testing.T) {
+// A Postgres instance's state from schema version 0 upgrades as an app's does.
+func TestPostgres_StateFromBeforeProjectWasKept(t *testing.T) {
 	api := startFakeReferenceAPI(t)
-	name := "fpcloud_instance.main"
+	name := "fpcloud_postgres.main"
 	resource.UnitTest(t, resource.TestCase{
 		Steps: []resource.TestStep{
 			{
-				ProtoV6ProviderFactories: legacyProvider("fpcloud_instance", 0, legacyReference{"project", "project_id", "project_id"}),
+				ProtoV6ProviderFactories: legacyProvider("fpcloud_postgres", 0, legacyReference{"project", "project_id", "project_id"}),
 				Config: `
-resource "fpcloud_instance" "main" {
+resource "fpcloud_postgres" "main" {
   project_id = "proj-1"
   name       = "maindb"
 }`,
 			},
 			{
 				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
-				Config:                   fmt.Sprintf(projectInstance, "proj-1"),
+				Config:                   fmt.Sprintf(projectPostgres, "proj-1"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectEmptyPlan()},
 				},
@@ -390,7 +390,7 @@ resource "fpcloud_instance" "main" {
 			},
 			{
 				ProtoV6ProviderFactories: testAccProtoV6ProviderFactories,
-				Config:                   fmt.Sprintf(projectInstance, "demo"),
+				Config:                   fmt.Sprintf(projectPostgres, "demo"),
 				ConfigPlanChecks: resource.ConfigPlanChecks{
 					PreApply: []plancheck.PlanCheck{plancheck.ExpectResourceAction(name, plancheck.ResourceActionUpdate)},
 				},

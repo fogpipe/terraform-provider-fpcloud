@@ -9,6 +9,6 @@ resource "fpcloud_app" "consumer" {
   command = ["node", "worker.js"]
 
   secret_env = {
-    DATABASE_URL = { secret = fpcloud_instance.orders.secrets["url"] }
+    DATABASE_URL = { secret = fpcloud_postgres.orders.secrets["url"] }
   }
 }

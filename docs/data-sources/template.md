@@ -3,12 +3,12 @@
 page_title: "fpcloud_template Data Source - fpcloud"
 subcategory: ""
 description: |-
-  Use this data source to read one entry of the curated app catalog: the mirrored image, the environment it needs, the inputs it asks for and what it creates beside the app. Declare a fpcloud_instance, a fpcloud_bucket and a fpcloud_app from it; the console and fpcloud template deploy do the same expansion in one step.
+  Use this data source to read one entry of the curated app catalog: the mirrored image, the environment it needs, the inputs it asks for and what it creates beside the app. Declare a fpcloud_postgres, a fpcloud_bucket and a fpcloud_app from it; the console and fpcloud template deploy do the same expansion in one step.
 ---
 
 # fpcloud_template (Data Source)
 
-Use this data source to read one entry of the curated app catalog: the mirrored image, the environment it needs, the inputs it asks for and what it creates beside the app. Declare a fpcloud_instance, a fpcloud_bucket and a fpcloud_app from it; the console and `fpcloud template deploy` do the same expansion in one step.
+Use this data source to read one entry of the curated app catalog: the mirrored image, the environment it needs, the inputs it asks for and what it creates beside the app. Declare a fpcloud_postgres, a fpcloud_bucket and a fpcloud_app from it; the console and `fpcloud template deploy` do the same expansion in one step.
 
 
 
@@ -29,15 +29,15 @@ Use this data source to read one entry of the curated app catalog: the mirrored 
 - `homepage` (String) The upstream project.
 - `image` (String) The mirrored image reference an app is created with.
 - `inputs` (Attributes List) What a person supplies: each lands in the app's environment (or secrets, for type secret) under key. (see [below for nested schema](#nestedatt--inputs))
-- `instance_cpu` (String) The CPU limit of each instance instance the entry is created with; empty when it needs no instance.
-- `instance_engine` (String) The managed instance engine the entry needs; empty when it needs none.
-- `instance_memory` (String) The memory limit of each instance instance.
-- `instance_storage` (String) The instance's volume; its replica, included, has one the same size.
-- `instance_version` (String) The instance major the entry needs.
 - `licence` (String) The upstream licence.
 - `memory` (String) The recommended memory limit.
 - `notes` (String) What a person does after the deploy: the first sign-in, a setting the app only takes in its own UI.
 - `port` (Number) The HTTP port the container listens on.
+- `postgres_cpu` (String) The CPU limit of the Postgres primary and standby the entry is created with, each; empty when it needs no Postgres instance.
+- `postgres_engine` (String) The Postgres instance engine the entry needs; empty when it needs none.
+- `postgres_memory` (String) The memory limit of the Postgres primary and standby, each.
+- `postgres_storage` (String) The Postgres instance's volume; its replica, included, has one the same size.
+- `postgres_version` (String) The Postgres major version the entry needs.
 - `probes` (Attributes) The probes the app is created with: every one on the entry's health path, startup with the time a slow first boot needs. (see [below for nested schema](#nestedatt--probes))
 - `reserved` (Map of String) What a deployment of the entry holds while it runs, per hour, keyed by metered resource type (`compute.cpu`, `database.storage`) in that type's billing unit — cores or GiB. Multiplied by the org's rates (`fpcloud billing prices`) and 730 hours it is the monthly cost; bucket and backup storage are billed by use and absent.
 - `run_as_user` (Number) The uid the app is created to run as, pinned non-root, where the upstream image declares no user; null when the image's own user is what runs.

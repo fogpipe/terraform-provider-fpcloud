@@ -3,28 +3,28 @@
 page_title: "fpcloud_database_subscription Resource - fpcloud"
 subcategory: ""
 description: |-
-  Subscribes a managed instance to a publication on an external PostgreSQL (logical replication), so a migration onto fpcloud costs a connection switch instead of a full dump and restore. Schema is NOT replicated: load the schema into the managed instance first, then declare this — a subscription against an empty instance connects and moves nothing. fpcloud opens egress from this instance to the declared host and port for as long as the subscription exists, and to nothing else.
+  Subscribes a Postgres instance to a publication on an external PostgreSQL (logical replication), so a migration onto fpcloud costs a connection switch instead of a full dump and restore. Schema is NOT replicated: load the schema into the Postgres instance first, then declare this — a subscription against an empty instance connects and moves nothing. fpcloud opens egress from this instance to the declared host and port for as long as the subscription exists, and to nothing else.
 ---
 
 # fpcloud_database_subscription (Resource)
 
-Subscribes a managed instance to a publication on an external PostgreSQL (logical replication), so a migration onto fpcloud costs a connection switch instead of a full dump and restore. Schema is NOT replicated: load the schema into the managed instance first, then declare this — a subscription against an empty instance connects and moves nothing. fpcloud opens egress from this instance to the declared host and port for as long as the subscription exists, and to nothing else.
+Subscribes a Postgres instance to a publication on an external PostgreSQL (logical replication), so a migration onto fpcloud costs a connection switch instead of a full dump and restore. Schema is NOT replicated: load the schema into the Postgres instance first, then declare this — a subscription against an empty instance connects and moves nothing. fpcloud opens egress from this instance to the declared host and port for as long as the subscription exists, and to nothing else.
 
 ## Example Usage
 
 ```terraform
-# Replicate into a managed instance from an external PostgreSQL, so the cutover
+# Replicate into a Postgres instance from an external PostgreSQL, so the cutover
 # is a connection switch rather than a full dump and restore.
 #
 # Schema is NOT replicated. Load the schema (and, if you like, the existing
-# rows) into the managed instance first — a subscription against an empty
+# rows) into the Postgres instance first — a subscription against an empty
 # instance connects and moves nothing.
 #
 # On the source, publish first:
 #   CREATE PUBLICATION fpcloud_migration FOR ALL TABLES;
 
 resource "fpcloud_database_subscription" "migrate" {
-  instance_id = fpcloud_instance.app.id
+  postgres_id = fpcloud_postgres.app.id
   name        = "migrate"
   publication = "fpcloud_migration"
 
@@ -61,8 +61,8 @@ output "replication_lag_bytes" {
 
 ### Required
 
-- `instance_id` (String) The managed instance that subscribes.
 - `name` (String) The subscription's name in PostgreSQL. Lowercase letters, digits and underscores, starting with a letter.
+- `postgres_id` (String) The Postgres instance that subscribes.
 - `publication` (String) The publication to subscribe to on the source.
 - `source` (Attributes) Where to read from. Every field forces replacement: PostgreSQL freezes a subscription's connection, and the egress allowance fpcloud opens was written for this host and port. (see [below for nested schema](#nestedatt--source))
 
@@ -77,7 +77,7 @@ output "replication_lag_bytes" {
 - `applied` (Boolean) Whether CREATE SUBSCRIPTION ran. This stays true on a subscription that has since died — read health.state, not this, to know whether anything is flowing.
 - `created_at` (String) When the subscription was declared.
 - `health` (Attributes) What the SUBSCRIBER reports, read from pg_stat_subscription and pg_stat_subscription_stats — never from whether the platform managed to create the subscription. (see [below for nested schema](#nestedatt--health))
-- `id` (String) The identifier of the subscription ("<instance_id>/<name>").
+- `id` (String) The identifier of the subscription ("<postgres_id>/<name>").
 - `message` (String) The operand's reconciliation message, which is what says why the statement did not run.
 
 <a id="nestedatt--source"></a>
@@ -116,7 +116,7 @@ Import is supported using the following syntax:
 The [`terraform import` command](https://developer.hashicorp.com/terraform/cli/commands/import) can be used, for example:
 
 ```shell
-# Import by "<instance_id>/<name>".
+# Import by "<postgres_id>/<name>".
 #
 # The source password is write-only and imports as null, so the first apply
 # after an import replaces the subscription: there is no way to import a

@@ -1,6 +1,6 @@
 # Static-key S3-compatible store (Cloudflare R2, Backblaze B2, Hetzner, Garage)
-resource "fpcloud_instance_backup_destination" "r2" {
-  instance_id       = fpcloud_instance.main.id
+resource "fpcloud_postgres_backup_destination" "r2" {
+  postgres_id       = fpcloud_postgres.main.id
   provider_type     = "s3"
   endpoint          = "https://<account-id>.r2.cloudflarestorage.com"
   region            = "auto"
@@ -12,8 +12,8 @@ resource "fpcloud_instance_backup_destination" "r2" {
 }
 
 # Keyless AWS (IAM role assumed via web identity)
-resource "fpcloud_instance_backup_destination" "aws" {
-  instance_id   = fpcloud_instance.main.id
+resource "fpcloud_postgres_backup_destination" "aws" {
+  postgres_id   = fpcloud_postgres.main.id
   provider_type = "aws"
   bucket        = "my-db-backups"
   region        = "eu-central-1"

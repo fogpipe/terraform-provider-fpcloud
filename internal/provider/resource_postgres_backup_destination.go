@@ -16,27 +16,27 @@ import (
 )
 
 var (
-	_ resource.Resource                = &InstanceBackupDestinationResource{}
-	_ resource.ResourceWithConfigure   = &InstanceBackupDestinationResource{}
-	_ resource.ResourceWithImportState = &InstanceBackupDestinationResource{}
-	_ resource.ResourceWithMoveState   = &InstanceBackupDestinationResource{}
+	_ resource.Resource                = &PostgresBackupDestinationResource{}
+	_ resource.ResourceWithConfigure   = &PostgresBackupDestinationResource{}
+	_ resource.ResourceWithImportState = &PostgresBackupDestinationResource{}
+	_ resource.ResourceWithMoveState   = &PostgresBackupDestinationResource{}
 )
 
-// NewInstanceBackupDestinationResource returns a new backup-destination resource.
-func NewInstanceBackupDestinationResource() resource.Resource {
-	return &InstanceBackupDestinationResource{}
+// NewPostgresBackupDestinationResource returns a new backup-destination resource.
+func NewPostgresBackupDestinationResource() resource.Resource {
+	return &PostgresBackupDestinationResource{}
 }
 
-// InstanceBackupDestinationResource manages an instance's external (BYOB) backup
-// destination — the customer's own bucket an instance backs up directly to.
-type InstanceBackupDestinationResource struct {
+// PostgresBackupDestinationResource manages a Postgres instance's external (BYOB) backup
+// destination — the customer's own bucket a Postgres instance backs up directly to.
+type PostgresBackupDestinationResource struct {
 	client *providerData
 }
 
-// InstanceBackupDestinationResourceModel describes the resource data model.
-type InstanceBackupDestinationResourceModel struct {
+// PostgresBackupDestinationResourceModel describes the resource data model.
+type PostgresBackupDestinationResourceModel struct {
 	ID              types.String `tfsdk:"id"`
-	InstanceID      types.String `tfsdk:"instance_id"`
+	PostgresID      types.String `tfsdk:"postgres_id"`
 	Provider        types.String `tfsdk:"provider_type"`
 	Bucket          types.String `tfsdk:"bucket"`
 	Region          types.String `tfsdk:"region"`
@@ -61,14 +61,14 @@ type InstanceBackupDestinationResourceModel struct {
 	LastRestoreError     types.String `tfsdk:"last_restore_error"`
 }
 
-func (r *InstanceBackupDestinationResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
-	resp.TypeName = req.ProviderTypeName + "_instance_backup_destination"
+func (r *PostgresBackupDestinationResource) Metadata(_ context.Context, req resource.MetadataRequest, resp *resource.MetadataResponse) {
+	resp.TypeName = req.ProviderTypeName + "_postgres_backup_destination"
 }
 
-func (r *InstanceBackupDestinationResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
+func (r *PostgresBackupDestinationResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manages an instance's external (bring-your-own-bucket) backup destination. " +
-			"It was `fpcloud_database_backup_destination`: a `moved` block from that address keeps it. " +
+		Description: "Manages a Postgres instance's external (bring-your-own-bucket) backup destination. " +
+			"It was `fpcloud_instance_backup_destination`, and before that `fpcloud_database_backup_destination`: a `moved` block from either address keeps it. " +
 			"Keyless via OIDC federation for AWS (role_arn) and GCP (wif_provider + service_account), " +
 			"or a static key for any S3-compatible store (provider \"s3\": endpoint + access_key_id + secret_access_key) " +
 			"— Cloudflare R2, Backblaze B2, Hetzner Object Storage, Garage.",
@@ -80,7 +80,7 @@ func (r *InstanceBackupDestinationResource) Schema(_ context.Context, _ resource
 					stringplanmodifier.UseStateForUnknown(),
 				},
 			},
-			"instance_id": schema.StringAttribute{
+			"postgres_id": schema.StringAttribute{
 				Description: "The instance this backup destination belongs to.",
 				Required:    true,
 				PlanModifiers: []planmodifier.String{
@@ -178,7 +178,7 @@ func (r *InstanceBackupDestinationResource) Schema(_ context.Context, _ resource
 	}
 }
 
-func (r *InstanceBackupDestinationResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
+func (r *PostgresBackupDestinationResource) Configure(_ context.Context, req resource.ConfigureRequest, resp *resource.ConfigureResponse) {
 	if req.ProviderData == nil {
 		return
 	}
@@ -193,8 +193,8 @@ func (r *InstanceBackupDestinationResource) Configure(_ context.Context, req res
 	r.client = c
 }
 
-func (r *InstanceBackupDestinationResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
-	var plan InstanceBackupDestinationResourceModel
+func (r *PostgresBackupDestinationResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
+	var plan PostgresBackupDestinationResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -208,13 +208,13 @@ func (r *InstanceBackupDestinationResource) Create(ctx context.Context, req reso
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
-func (r *InstanceBackupDestinationResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
-	var state InstanceBackupDestinationResourceModel
+func (r *PostgresBackupDestinationResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
+	var state PostgresBackupDestinationResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	dest, err := r.client.GetBackupDestination(ctx, state.InstanceID.ValueString())
+	dest, err := r.client.GetBackupDestination(ctx, state.PostgresID.ValueString())
 	if err != nil {
 		if apiErr, ok := err.(*client.APIError); ok && apiErr.StatusCode == 404 {
 			resp.State.RemoveResource(ctx)
@@ -228,8 +228,8 @@ func (r *InstanceBackupDestinationResource) Read(ctx context.Context, req resour
 	resp.Diagnostics.Append(resp.State.Set(ctx, &state)...)
 }
 
-func (r *InstanceBackupDestinationResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
-	var plan InstanceBackupDestinationResourceModel
+func (r *PostgresBackupDestinationResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
+	var plan PostgresBackupDestinationResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &plan)...)
 	if resp.Diagnostics.HasError() {
 		return
@@ -243,13 +243,13 @@ func (r *InstanceBackupDestinationResource) Update(ctx context.Context, req reso
 	resp.Diagnostics.Append(resp.State.Set(ctx, &plan)...)
 }
 
-func (r *InstanceBackupDestinationResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
-	var state InstanceBackupDestinationResourceModel
+func (r *PostgresBackupDestinationResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
+	var state PostgresBackupDestinationResourceModel
 	resp.Diagnostics.Append(req.State.Get(ctx, &state)...)
 	if resp.Diagnostics.HasError() {
 		return
 	}
-	if err := r.client.DeleteBackupDestination(ctx, state.InstanceID.ValueString()); err != nil {
+	if err := r.client.DeleteBackupDestination(ctx, state.PostgresID.ValueString()); err != nil {
 		if apiErr, ok := err.(*client.APIError); ok && apiErr.StatusCode == 404 {
 			return
 		}
@@ -260,8 +260,8 @@ func (r *InstanceBackupDestinationResource) Delete(ctx context.Context, req reso
 // set upserts the destination from the plan (shared by Create/Update). The
 // secret_access_key from the plan is sent as-is (empty keeps the stored one); the
 // API never returns it, so callers keep the plan value in state.
-func (r *InstanceBackupDestinationResource) set(ctx context.Context, plan *InstanceBackupDestinationResourceModel) (*client.BackupDestination, error) {
-	return r.client.SetBackupDestination(ctx, plan.InstanceID.ValueString(), client.SetBackupDestinationRequest{
+func (r *PostgresBackupDestinationResource) set(ctx context.Context, plan *PostgresBackupDestinationResourceModel) (*client.BackupDestination, error) {
+	return r.client.SetBackupDestination(ctx, plan.PostgresID.ValueString(), client.SetBackupDestinationRequest{
 		Provider:        plan.Provider.ValueString(),
 		Bucket:          plan.Bucket.ValueString(),
 		Region:          plan.Region.ValueString(),
@@ -281,8 +281,8 @@ func (r *InstanceBackupDestinationResource) set(ctx context.Context, plan *Insta
 // mapBackupDestinationToState maps an API response to Terraform state. The write-only
 // secret_access_key is left untouched (the API never echoes it back), so whatever the
 // plan/state already holds is preserved.
-func mapBackupDestinationToState(dest *client.BackupDestination, state *InstanceBackupDestinationResourceModel) {
-	state.ID = state.InstanceID
+func mapBackupDestinationToState(dest *client.BackupDestination, state *PostgresBackupDestinationResourceModel) {
+	state.ID = state.PostgresID
 	state.Provider = types.StringValue(dest.Provider)
 	state.Bucket = types.StringValue(dest.Bucket)
 	state.Region = optionalString(dest.Region)
@@ -316,17 +316,19 @@ func optionalString(v string) types.String {
 	return types.StringValue(v)
 }
 
-// ImportState takes the instance id alone: an instance has at most one backup
+// ImportState takes the instance id alone: a Postgres instance has at most one backup
 // destination, and this resource's id is the instance's. secret_access_key is
 // write-only and imports as null — the first apply re-sends the configured
 // value, which the server accepts as a rotation of the stored one.
-func (r *InstanceBackupDestinationResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
-	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("instance_id"), req.ID)...)
+func (r *PostgresBackupDestinationResource) ImportState(ctx context.Context, req resource.ImportStateRequest, resp *resource.ImportStateResponse) {
+	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("postgres_id"), req.ID)...)
 	resp.Diagnostics.Append(resp.State.SetAttribute(ctx, path.Root("id"), req.ID)...)
 }
 
-func (r *InstanceBackupDestinationResource) MoveState(context.Context) []resource.StateMover {
+func (r *PostgresBackupDestinationResource) MoveState(context.Context) []resource.StateMover {
 	return []resource.StateMover{rawStateMover(r, "fpcloud_database_backup_destination", func(int64) []func(map[string]json.RawMessage) error {
-		return []func(map[string]json.RawMessage) error{renameAttribute("database_id", "instance_id")}
+		return []func(map[string]json.RawMessage) error{renameAttribute("database_id", "postgres_id")}
+	}), rawStateMover(r, "fpcloud_instance_backup_destination", func(int64) []func(map[string]json.RawMessage) error {
+		return []func(map[string]json.RawMessage) error{renameAttribute("instance_id", "postgres_id")}
 	})}
 }

@@ -1,15 +1,15 @@
-# Replicate into a managed instance from an external PostgreSQL, so the cutover
+# Replicate into a Postgres instance from an external PostgreSQL, so the cutover
 # is a connection switch rather than a full dump and restore.
 #
 # Schema is NOT replicated. Load the schema (and, if you like, the existing
-# rows) into the managed instance first — a subscription against an empty
+# rows) into the Postgres instance first — a subscription against an empty
 # instance connects and moves nothing.
 #
 # On the source, publish first:
 #   CREATE PUBLICATION fpcloud_migration FOR ALL TABLES;
 
 resource "fpcloud_database_subscription" "migrate" {
-  instance_id = fpcloud_instance.app.id
+  postgres_id = fpcloud_postgres.app.id
   name        = "migrate"
   publication = "fpcloud_migration"
 

@@ -23,8 +23,8 @@ resource "fpcloud_project" "myapp" {
   name = "my-saas-app"
 }
 
-# Instance
-resource "fpcloud_instance" "main" {
+# Postgres
+resource "fpcloud_postgres" "main" {
   project = fpcloud_project.myapp.id
   name    = "maindb"
   cpu     = "1"
@@ -58,13 +58,13 @@ resource "fpcloud_iam_binding" "web_identity" {
   member  = "serviceAccount:${fpcloud_app.web.service_account}"
 }
 
-# A resource handed to the app's identity: an instance or a bucket as its user,
+# A resource handed to the app's identity: a Postgres instance or a bucket as its user,
 # a secret as its reader. Mounting the instance's owner secret into the app
 # needs this grant, and writes it when the applier may make it.
 resource "fpcloud_iam_binding" "web_uses_db" {
   project  = fpcloud_project.myapp.id
-  resource = "instance/${fpcloud_instance.main.id}"
-  role     = "instance.user"
+  resource = "postgres/${fpcloud_postgres.main.id}"
+  role     = "postgres.user"
   member   = "serviceAccount:${fpcloud_app.web.service_account}"
 }
 
@@ -87,8 +87,8 @@ output "app_url" {
   value = fpcloud_app.web.url
 }
 
-output "instance_host" {
-  value = fpcloud_instance.main.host
+output "postgres_host" {
+  value = fpcloud_postgres.main.host
 }
 
 output "webhook_url" {

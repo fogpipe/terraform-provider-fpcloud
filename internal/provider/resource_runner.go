@@ -156,7 +156,7 @@ func (r *RunnerResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			},
 			"services": schema.ListNestedAttribute{
 				Description: "Containers to run beside every job, reachable on `127.0.0.1` " +
-					"from your steps. This is how a workflow gets an instance or a cache here: a job's own " +
+					"from your steps. This is how a workflow gets a Postgres instance or a cache here: a job's own " +
 					"`services:` block does not work, because GitHub serves one by running the job inside " +
 					"a container and there is no container mode on these runners. Declared on the runner, " +
 					"they also coexist with `builder`, which a container mode would not. The set is " +
@@ -185,7 +185,7 @@ func (r *RunnerResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 						},
 						"cpu": schema.StringAttribute{
 							Description: "CPU size for this container, e.g. \"500m\". Defaults to the platform's " +
-								"own, which is not the runner's size — an instance beside a job has nothing to " +
+								"own, which is not the runner's size — a Postgres instance beside a job has nothing to " +
 								"do with how big the job is.",
 							Optional: true,
 							Computed: true,

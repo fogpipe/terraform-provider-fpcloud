@@ -185,7 +185,7 @@ func (r *ProjectResource) Create(ctx context.Context, req resource.CreateRequest
 
 // nameFreeWait bounds how long a create waits for the name of a deleted
 // project or instance whose teardown is still running. A teardown waits for
-// every instance instance to stop, which takes minutes, and the platform calls
+// every pod to stop, which takes minutes, and the platform calls
 // a teardown stuck only past 35 minutes, so this outlasts any teardown that is
 // going to finish.
 const nameFreeWait = 40 * time.Minute

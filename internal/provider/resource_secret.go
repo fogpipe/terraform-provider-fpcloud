@@ -63,8 +63,8 @@ func (r *SecretResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 			"(fpcloud_app's secret_env), as the variable's value or as a " +
 			"file the variable names. An organization secret is referenced as `org/<name>` by an app in any " +
 			"of the organization's projects, once the app's identity is handed it (`reader`, granted with " +
-			"organization write). An instance's owner credential is a project secret of this kind too " +
-			"(<instance>-owner), created with the instance and rotated by its rotate-password; reference " +
+			"organization write). A Postgres instance's owner credential is a project secret of this kind too " +
+			"(<postgres>-owner), created with the instance and rotated by its rotate-password; reference " +
 			"it, never manage it here.",
 		Version: 1,
 		Attributes: map[string]schema.Attribute{

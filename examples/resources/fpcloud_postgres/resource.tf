@@ -1,4 +1,4 @@
-resource "fpcloud_instance" "main" {
+resource "fpcloud_postgres" "main" {
   project = fpcloud_project.production.name # by name or id; the plan compares project_id
   name    = "maindb"
   cpu     = "1"

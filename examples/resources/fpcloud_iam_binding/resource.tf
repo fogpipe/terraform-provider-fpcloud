@@ -16,11 +16,11 @@ resource "fpcloud_iam_binding" "finance_reads_the_bill" {
 
 # A resource handed to an app's own identity, with no secret reference in the
 # app's env: the binding alone is the grant. The role is one held on the kind:
-# `instance.user`; `bucket.reader`, `bucket.user` or `bucket.publisher`;
+# `postgres.user`; `bucket.reader`, `bucket.user` or `bucket.publisher`;
 # `secret.reader`.
 resource "fpcloud_iam_binding" "api_uses_orders" {
   project  = fpcloud_project.production.id
-  resource = "instance/${fpcloud_instance.orders.id}"
+  resource = "postgres/${fpcloud_postgres.orders.id}"
   member   = "serviceAccount:${fpcloud_app.api.service_account}"
-  role     = "instance.user"
+  role     = "postgres.user"
 }

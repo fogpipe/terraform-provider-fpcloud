@@ -300,3 +300,18 @@ ListOrgSecrets
 # --reveal` and the console's Reveal. fpcloud_secret.value is what the
 # configuration wrote, already in state, so nothing in TF reads it back.
 AccessSecret
+
+# Every resource of one kind across an organization's projects is a person's
+# read (`fpcloud <kind> list --org-wide`, the console). A resource here is
+# declared in one project and read back by its own id, so no plan asks.
+ListAppsInOrg
+ListBucketsInOrg
+ListDomainsInOrg
+ListFirewallsInOrg
+ListJobsInOrg
+ListPostgresInOrg
+ListRepositoriesInOrg
+ListRunnersInOrg
+ListSecretsInOrg
+ListServiceAccountsInOrg
+ListTrustBindingsInOrg

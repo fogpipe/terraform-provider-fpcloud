@@ -35,7 +35,7 @@ func TestReferenceStateUpgrades(t *testing.T) {
 			map[string]any{"project": "p-1", "project_id": "p-1"}, []string{"mode", "replicas"}},
 		{&DatabaseSubscriptionResource{}, 0, `{"id":"d-1/sub","database_id":"d-1","name":"sub"}`,
 			map[string]any{"postgres_id": "d-1", "name": "sub"}, []string{"database_id"}},
-		{&IAMBindingResource{}, 2, `{"id":"b-1","project":"p-1","project_id":"p-1","resource":"database/d-1","role":"instance.user","member":"user:a@example.com"}`,
+		{&IAMBindingResource{}, 2, `{"id":"b-1","project":"p-1","project_id":"p-1","resource":"database/d-1","role":"database.user","member":"user:a@example.com"}`,
 			map[string]any{"resource": "postgres/d-1", "role": "postgres.user", "project": "p-1"}, nil},
 		{&IAMBindingResource{}, 3, `{"id":"b-1","project":"p-1","project_id":"p-1","resource":"instance/d-1","role":"instance.user","member":"user:a@example.com"}`,
 			map[string]any{"resource": "postgres/d-1", "role": "postgres.user", "project": "p-1"}, nil},

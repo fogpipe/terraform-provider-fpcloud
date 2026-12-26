@@ -485,6 +485,13 @@ func upgradeIAMBindingStateV2(raw map[string]json.RawMessage) error {
 		}
 		raw["resource"] = moved
 	}
+	var role string
+	if v, ok := raw["role"]; ok {
+		_ = json.Unmarshal(v, &role)
+	}
+	if role == "database.user" {
+		raw["role"] = json.RawMessage(`"postgres.user"`)
+	}
 	return nil
 }
 

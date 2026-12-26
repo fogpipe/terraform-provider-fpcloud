@@ -48,6 +48,7 @@ type InstanceResourceModel struct {
 	Project     types.String `tfsdk:"project"`
 	ProjectID   types.String `tfsdk:"project_id"`
 	Name        types.String `tfsdk:"name"`
+	Database    types.String `tfsdk:"database"`
 	DisplayName types.String `tfsdk:"display_name"`
 	Engine      types.String `tfsdk:"engine"`
 	Version     types.String `tfsdk:"version"`
@@ -104,6 +105,17 @@ func (r *InstanceResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 				Required:    true,
 				PlanModifiers: []planmodifier.String{
 					stringplanmodifier.RequiresReplace(),
+				},
+			},
+			"database": schema.StringAttribute{
+				Description: "The name of the database the instance is created with, and of the role that owns it. " +
+					"Defaults to the instance's name, which then has to be a Postgres identifier: lowercase letters, " +
+					"digits and underscores. It never changes; another value forces a new instance.",
+				Optional: true,
+				Computed: true,
+				PlanModifiers: []planmodifier.String{
+					stringplanmodifier.UseStateForUnknown(),
+					stringplanmodifier.RequiresReplaceIfConfigured(),
 				},
 			},
 			"display_name": schema.StringAttribute{
@@ -266,6 +278,7 @@ func (r *InstanceResource) Create(ctx context.Context, req resource.CreateReques
 	// its defaults for any left unset.
 	apiReq := client.CreateInstanceRequest{
 		Name:        plan.Name.ValueString(),
+		Database:    plan.Database.ValueString(),
 		DisplayName: plan.DisplayName.ValueString(),
 		Engine:      plan.Engine.ValueString(),
 		Version:     plan.Version.ValueString(),
@@ -483,6 +496,7 @@ func mapInstanceToState(db *client.Instance, state *InstanceResourceModel) {
 	state.ID = types.StringValue(db.ID)
 	setProjectReference(&state.Project, &state.ProjectID, db.ProjectID)
 	state.Name = types.StringValue(db.Name)
+	state.Database = types.StringValue(db.Database)
 	state.DisplayName = types.StringValue(db.DisplayName)
 	state.Engine = types.StringValue(db.Engine)
 	state.Version = types.StringValue(db.Version)

@@ -21,6 +21,7 @@ type InstanceDataSourceModel struct {
 	ID          types.String `tfsdk:"id"`
 	ProjectID   types.String `tfsdk:"project_id"`
 	Name        types.String `tfsdk:"name"`
+	Database    types.String `tfsdk:"database"`
 	DisplayName types.String `tfsdk:"display_name"`
 	Engine      types.String `tfsdk:"engine"`
 	Version     types.String `tfsdk:"version"`
@@ -58,6 +59,10 @@ func (d *InstanceDataSource) Schema(_ context.Context, _ datasource.SchemaReques
 			},
 			"name": schema.StringAttribute{
 				Description: "The instance name.",
+				Computed:    true,
+			},
+			"database": schema.StringAttribute{
+				Description: "The database the instance was created with, owned by the role of the same name.",
 				Computed:    true,
 			},
 			"display_name": schema.StringAttribute{
@@ -154,6 +159,7 @@ func (d *InstanceDataSource) Read(ctx context.Context, req datasource.ReadReques
 	data.ID = types.StringValue(db.ID)
 	data.ProjectID = types.StringValue(db.ProjectID)
 	data.Name = types.StringValue(db.Name)
+	data.Database = types.StringValue(db.Database)
 	data.DisplayName = types.StringValue(db.DisplayName)
 	data.Engine = types.StringValue(db.Engine)
 	data.Version = types.StringValue(db.Version)

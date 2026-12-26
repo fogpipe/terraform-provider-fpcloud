@@ -23,6 +23,7 @@ Use this data source to read a Fogpipe managed instance by ID.
 
 - `cpu` (String) CPU request/limit the instance runs under (e.g. "500m").
 - `created_at` (String) The creation timestamp of the instance.
+- `database` (String) The database the instance was created with, owned by the role of the same name.
 - `display_name` (String) The human-readable display name.
 - `engine` (String) The instance engine (e.g. postgres).
 - `host` (String) Cluster-internal hostname of the instance's primary. Not reachable from outside the cluster.

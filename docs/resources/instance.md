@@ -40,6 +40,7 @@ resource "fpcloud_instance" "main" {
 
 - `backup` (Attributes) Backup configuration for the instance. (see [below for nested schema](#nestedatt--backup))
 - `cpu` (String) CPU request/limit (e.g. "500m", "1"). Mutable in place. Defaults to "250m".
+- `database` (String) The name of the database the instance is created with, and of the role that owns it. Defaults to the instance's name, which then has to be a Postgres identifier: lowercase letters, digits and underscores. It never changes; another value forces a new instance.
 - `display_name` (String) Human-readable display name (mutable cosmetic label). Defaults to the name.
 - `engine` (String) The instance engine (e.g. postgres).
 - `memory` (String) Memory request/limit (e.g. "512Mi", "2Gi"). Mutable in place. Defaults to "512Mi".

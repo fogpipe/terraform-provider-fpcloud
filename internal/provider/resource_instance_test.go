@@ -176,3 +176,28 @@ func TestTheResourceCarriesNoCredential(t *testing.T) {
 		t.Errorf("password_rotation is the practitioner's request and must be Optional only")
 	}
 }
+
+func TestTheFirstDatabaseIsTheServersWhenUnsetAndReplacesWhenSet(t *testing.T) {
+	var resp fwresource.SchemaResponse
+	provider.NewInstanceResource().Schema(context.Background(), fwresource.SchemaRequest{}, &resp)
+
+	d, ok := resp.Schema.Attributes["database"].(schema.StringAttribute)
+	if !ok {
+		t.Fatalf("database attribute missing or not a StringAttribute")
+	}
+	if !d.Optional || !d.Computed {
+		t.Errorf("database must be optional and computed, so an unset one reads back the server's")
+	}
+	if d.Default != nil {
+		t.Errorf("database pins a provider-side default; the server names it")
+	}
+	replaces := false
+	for _, pm := range d.PlanModifiers {
+		if strings.Contains(strings.ToLower(fmt.Sprintf("%T", pm)), "requiresreplace") {
+			replaces = true
+		}
+	}
+	if !replaces {
+		t.Errorf("a database's name never changes, so another one must replace the instance")
+	}
+}

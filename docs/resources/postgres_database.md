@@ -37,7 +37,7 @@ resource "fpcloud_app" "gitea" {
 
 ### Required
 
-- `name` (String) The database's name in PostgreSQL, also its owner role's: lowercase letters, digits and underscores, starting with a letter or underscore, at most 63 bytes. Never changed.
+- `name` (String) The database's name in PostgreSQL, also its owner role's: lowercase letters, digits, underscores and hyphens, starting with a letter or underscore, at most 63 bytes. Never changed.
 - `postgres_id` (String) The instance that holds the database.
 
 ### Read-Only

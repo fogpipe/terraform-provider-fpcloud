@@ -66,7 +66,7 @@ func (r *PostgresDatabaseResource) Schema(_ context.Context, _ resource.SchemaRe
 				PlanModifiers: replace,
 			},
 			"name": schema.StringAttribute{
-				Description:   "The database's name in PostgreSQL, also its owner role's: lowercase letters, digits and underscores, starting with a letter or underscore, at most 63 bytes. Never changed.",
+				Description:   "The database's name in PostgreSQL, also its owner role's: lowercase letters, digits, underscores and hyphens, starting with a letter or underscore, at most 63 bytes. Never changed.",
 				Required:      true,
 				PlanModifiers: replace,
 			},
